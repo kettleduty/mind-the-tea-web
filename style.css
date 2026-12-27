@@ -39,7 +39,8 @@ body {
   margin: 0;
   min-height: 100%;
   color: var(--cream);
-  font: 17px/1.4 system-ui, -apple-system, sans-serif;
+  /* Lines come out 24 high. Safari drops any fraction, so 1.4 gave it 23. */
+  font: 17px/1.412 system-ui, -apple-system, sans-serif;
   -webkit-tap-highlight-color: transparent;
 }
 
