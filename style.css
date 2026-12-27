@@ -314,7 +314,7 @@ dialog form { display: flex; }
 .here { font-size: 28px; font-weight: 700; line-height: 1.1; }
 .loss { font-size: 28px; font-weight: 700; line-height: 1.15; }
 .loss span { display: inline-block; }
-.still { font-size: 20px; font-weight: 700; }
+.still { font-size: min(20px, var(--w) * 0.058); font-weight: 700; }
 
 .sheet { display: grid; gap: 14px; width: 100%; padding: 24px 20px 20px; border-radius: 22px; color: var(--ink); background: var(--card); pointer-events: auto; box-shadow: 0 3px 0 rgb(60 25 5 / 45%); }
 .sheet h2 { font-size: 34px; }
