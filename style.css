@@ -334,17 +334,19 @@ dialog form { display: flex; }
   box-shadow: 0 3px 0 rgb(60 25 5 / 45%);
 }
 .panel.away { display: none; }
-.panel .row { display: flex; gap: 8px; align-items: center; }
+.panel .row { display: flex; gap: 8px; }
 .panel .row > .either { flex: 1; background: #e9e3d3; }
+.panel .either span, .panel .plain { padding: 4px clamp(4px, 4.5vw - 10px, 10px); }
 .panel .either input:checked + span { background: var(--table); color: var(--cream); }
 .panel .main, .panel .second { min-height: 46px; padding: 6px 10px; border-radius: 14px; }
 .panel h2 { font-size: 20px; margin: 10px 0 2px; }
 .readings { display: flex; margin: 0; text-align: center; }
 .readings div { flex: 1; }
 .readings dt { font-size: 13px; color: var(--quiet); }
-.readings dd { margin: 0; font: 25px/1.1 var(--title); font-variant-numeric: tabular-nums; }
-.scroll { overflow-y: auto; min-height: 0; padding: 0 4px; touch-action: pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
-.scroll textarea { width: 100%; font-size: 16px; user-select: text; -webkit-user-select: text; }
+.readings dd { margin: 0; font: min(25px, 6.2vw)/1.1 var(--title); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* The edges of a list that scrolls are cut off, so leave room for what sits on them. */
+.scroll { overflow-y: auto; min-height: 0; margin: 0 -4px; padding: 0 4px; touch-action: pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.scroll textarea { display: block; width: 100%; margin: 0; padding: 8px 10px; border: 1px solid #cfc7b4; border-radius: 10px; background: #fff; font-size: 16px; resize: none; user-select: text; -webkit-user-select: text; }
 .slider { display: grid; grid-template-columns: 1fr auto; padding: 7px 0; font-size: 15px; }
 .slider output { font-weight: 700; font-variant-numeric: tabular-nums; }
 .slider.changed output { color: var(--red); }
