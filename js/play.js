@@ -289,7 +289,10 @@ export class Play {
       this.squeeze(is.dareface);
     }
     if (step === 'level' || (step === 'pour' && game.quick)) this.spirit();
-    if (step === 'down' && game.time > STUCK && is.isdown.hidden) is.isdown.hidden = false;
+    if (step === 'down' && game.time > STUCK && is.isdown.hidden) {
+      is.isdown.hidden = false;
+      this.squeeze(is.passface);
+    }
   }
 
   write(element, value) {

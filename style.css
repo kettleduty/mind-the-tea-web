@@ -228,8 +228,8 @@ dialog form { display: flex; }
 
 .remark { font-size: calc(44px * var(--part)); white-space: pre-line; }
 .foot { display: grid; gap: 10px; }
-.spilled { padding-bottom: 4px; font-size: 22px; font-weight: 700; white-space: nowrap; }
-.spilled b { font-weight: 400; font-size: 52px; font-variant-numeric: tabular-nums; }
+.spilled { padding-bottom: 4px; font-size: min(22px, 5.6vw); font-weight: 700; white-space: nowrap; }
+.spilled b { font-weight: 400; font-size: min(52px, 13vw); font-variant-numeric: tabular-nums; }
 
 /* Held buttons. The edge fills up while a thumb is on them. */
 .hold {

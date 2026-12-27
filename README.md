@@ -19,6 +19,7 @@ It is for tuning how the tea moves and for trying out the game. Everything runs 
 | `js/sound.js`, `js/samples.js` | Plays the sounds, all of them worked out from scratch |
 | `js/who.js` | “Who’s in?” |
 | `js/tune.js` | The panel of sliders |
+| `icons/`, `manifest.webmanifest` | For adding the page to the Home Screen |
 | `tests/` | Checks that need no phone |
 
 ## Checking it
@@ -26,6 +27,16 @@ It is for tuning how the tea moves and for trying out the game. Everything runs 
 ```
 node --test 'tests/*.test.mjs'
 ```
+
+Those need nothing but Node. The ones in `tests/browser/` open the real page on a pretend iPhone, so they need [Playwright](https://playwright.dev) and its Chromium too:
+
+```
+node tests/browser/games.mjs 1 12
+node tests/browser/screens.mjs a-folder 402x714 round tea
+node tests/browser/phone-tests.mjs
+```
+
+The first plays random games, keeps its own score and checks that nothing overlaps. The second takes a picture of every screen. The third acts out the tests that people do by hand: still on a table, a shove, a tip, and changing hands.
 
 ## Before each commit
 
