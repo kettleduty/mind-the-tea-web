@@ -79,6 +79,7 @@ export class Stage {
     style.width = `${width}px`;
     style.height = `${height}px`;
     style.transform = held ? `translate(-50%, -50%) rotate(${-held}deg)` : 'translate(-50%, -50%)';
+    style.setProperty('--w', `${width}px`);
     style.setProperty('--h', `${height}px`);
     // Where the camera and the home bar are, as the cup sees them.
     const edges = getComputedStyle(this.edges);
