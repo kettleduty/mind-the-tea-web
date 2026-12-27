@@ -158,9 +158,9 @@ export class Tuner {
       box.focus();
       box.select();
     }
-    const was = button.textContent;
     button.textContent = done ? 'Copied' : 'Copy the box below';
-    setTimeout(() => { button.textContent = was; }, 1600);
+    clearTimeout(this.copied);
+    this.copied = setTimeout(() => { button.textContent = 'Copy numbers'; }, 1600);
   }
 
   reset() {
