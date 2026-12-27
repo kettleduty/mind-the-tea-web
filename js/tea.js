@@ -2,6 +2,7 @@
 // rim. One small program runs on the graphics chip for every dot on the screen.
 
 import { RIPPLES, BUBBLES, DROPS, RIM, CORNER, DRINKS } from './picture.js';
+import { Sharpness } from './sharp.js';
 
 const VERTEX = `#version 300 es
 in vec2 at;
@@ -81,11 +82,14 @@ vec3 where(vec2 p, vec2 b) {
 float shore(float f, float tilt, float wobble) {
   float gone = 1.0 - uLevel;
   float rest = FLOOR * gone * (1.0 - smoothstep(0.0, 0.7, tilt));
-  float away = max(-tilt, 0.0) * (34.0 + 250.0 * gone * gone);
-  float climb = RIM * smoothstep(0.62, 1.0, f);
+  // It starts to draw back gently, so that the line never has a corner in it.
+  float away = 0.5 * (sqrt(tilt * tilt + 0.03) - tilt) - 0.0866;
+  away *= 34.0 + 250.0 * gone * gone;
   // Short of the brim it never quite reaches the edge of the screen.
-  climb = min(climb + wobble, mix(RIM - 1.6, RIM + 30.0, smoothstep(0.985, 1.0, f)));
-  climb += 90.0 * max(f - 1.0, 0.0);
+  float climb = (RIM - 1.0) * pow(clamp((f - 0.60) / 0.40, 0.0, 1.0), 1.7);
+  climb = min(climb + wobble, RIM - 1.0);
+  float over = max(f - 1.0, 0.0);
+  climb += min(56.0 * over + 1100.0 * over * over, 40.0);
   return rest + away - climb;
 }
 
@@ -187,9 +191,10 @@ void main() {
   if (uSpread >= 0.0) {
     vec2 away = (p - uStream.xy) * vec2(1.0, 0.82);
     float ray = atan(away.y, away.x);
-    float ragged = 22.0 * (noise(vec2(ray * 2.2 + 9.0, uTime * 0.6)) - 0.5)
-                 + 9.0 * (noise(vec2(ray * 6.0 + 30.0, uTime)) - 0.5);
-    float run = uSpread - length(away) + ragged * smoothstep(0.0, 60.0, uSpread);
+    vec2 turned = vec2(cos(ray), sin(ray));
+    float ragged = 0.30 * (noise(turned * 1.1 + vec2(9.0, uTime * 0.6)) - 0.5)
+                 + 0.12 * (noise(turned * 2.3 + vec2(30.0, uTime)) - 0.5);
+    float run = uSpread * (1.0 + ragged) - length(away);
     float blend = clamp(0.5 + 0.5 * (run - edge) / 42.0, 0.0, 1.0);
     edge = mix(run, edge, blend) - 42.0 * blend * (1.0 - blend);
   }
@@ -256,31 +261,31 @@ void main() {
     float curl = exp(-max(edge, 0.0) / reach);
     vec2 atShore = -outward * curl * mix(-0.42, 1.0, bulge);
 
-    // Where it runs over, the tea swells into one smooth lip, shaped like a
-    // lens, and slides outwards through it in long folds.
+    // Where it runs over, the surface dips towards the rim in one smooth lip and
+    // slides out through it in long streaks, quicker as it goes.
     float lip = 0.0;
-    float past = -100.0;                               // how far into the lip
-    float through = 0.0;
-    float folds = 0.0;
-    vec2 foldSlope = vec2(0.0);
-    float going = uLipSize.y > 0.0 ? 1.0 : 0.0;
-    if (going > 0.0) {
+    float through = 0.0;                               // 0 where it starts, 1 at the rim
+    float streaks = 0.0;
+    vec2 streakSlope = vec2(0.0);
+    if (uLipSize.y > 0.0) {
       vec2 v = p - uLip.xy;
       vec2 side = vec2(-uLip.w, uLip.z);
       float along = dot(v, side);
       float in2 = -dot(v, uLip.zw);
-      float bow = 1.0 + 0.05 * sin(along * 0.045 + uTime * 5.0);
-      past = (1.0 - length(vec2(along / uLipSize.x, max(in2, 0.0) / (uLipSize.y * bow)))) * uLipSize.y;
-      lip = smoothstep(-2.0, 22.0, past);
-      through = clamp(past / max(uLipSize.y, 1.0), 0.0, 1.0);
-      folds = noise(vec2(along * 0.052 + 3.0, (in2 + uTime * 170.0) * 0.010))
-            + 0.45 * noise(vec2(along * 0.115, (in2 + uTime * 260.0) * 0.017)) - 0.72;
-      atShore += -uLip.zw * lip * (0.10 + 0.45 * through * through);
-      foldSlope = side * folds * lip * (0.20 + 0.50 * through);
+      in2 = 0.5 * (in2 + sqrt(in2 * in2 + 500.0));     // eases off, so nothing kinks at the rim
+      through = clamp(1.0 - length(vec2(along / uLipSize.x, (in2 - 8.0) / uLipSize.y)), 0.0, 1.0);
+      lip = through * through * (3.0 - 2.0 * through);
+      float fan = along / (1.0 + in2 * 0.007);         // drawn in from either side
+      fan += 5.0 * (noise(vec2(along * 0.02, in2 * 0.02 + uTime * 2.0)) - 0.5);
+      streaks = noise(vec2(fan * 0.062 + 3.0, in2 * 0.011 + uTime * 2.1))
+              + 0.5 * noise(vec2(fan * 0.170, in2 * 0.019 + uTime * 3.7)) - 0.75;
+      atShore += -uLip.zw * lip * 0.42;
+      streakSlope = side * streaks * lip * 0.75;
     }
 
-    vec2 slope = atShore + foldSlope + bend;
+    vec2 slope = atShore + streakSlope + bend;
     vec3 n = normalize(vec3(-slope - whole * 0.5, 1.0));
+    vec3 near = normalize(vec3(-slope, 1.0));          // the same without the lean
 
     // How deep it is here: a lip of gold at the shore, dark in the middle.
     float full = 0.14 + 0.86 * pow(uLevel, 0.8);
@@ -292,8 +297,7 @@ void main() {
     depth += 0.16 * (1.0 - min(middle, 1.0)) * wide;
     vec2 drift = p * vec2(0.0046, 0.0036) + wander * 0.4 + uSlope * 1.4;
     depth += (noise(drift + uTime * 0.045) - 0.5) * 0.17 * wide;
-    depth = mix(depth, 0.40 + 0.10 * folds, lip * 0.62);
-    depth = max(depth, 0.30 * lip);
+    depth = mix(depth, 0.36 - 0.16 * streaks, lip * 0.72);
     depth = max(depth, 0.03);
 
     // Shallow tea shows the china under it, lines and all.
@@ -307,26 +311,27 @@ void main() {
     body *= 1.08 - 0.13 * dot(q, vec2(0.45, -0.55));
 
     // The window slides across as the phone tilts, and breaks up on the waves.
-    vec2 seen = p - whole * 390.0 - (atShore * 0.5 + foldSlope * 0.25 + bend) * 330.0;
+    vec2 seen = p - whole * 390.0 - (atShore * 0.5 + streakSlope * 0.3 + bend) * 330.0;
     vec2 off = seen - vec2(-0.235 * uSize.x, 0.13 * uSize.y);
     body *= 1.0 + 0.22 * exp(-dot(off, off) / 60000.0);
-    body += vec3(1.0, 0.88, 0.70) * 0.215 * window(seen) * (1.0 - 0.8 * lip);
+    float dark = smoothstep(1.2, 3.0, uMiddle.r);      // coffee, not tea
+    body += mix(vec3(0.25, 0.23, 0.178), vec3(0.215, 0.180, 0.135), dark) * window(seen) * (1.0 - 0.7 * lip);
 
-    // Steep parts catch the light: the shore, the bulge, the lip and its folds.
-    float steep = smoothstep(0.004, 0.09, 1.0 - n.z);
+    // Steep parts catch the light: the shore, the bulge, the lip and its streaks.
+    // The lean of the whole surface does not count, or all of it would shine.
+    float steep = smoothstep(0.004, 0.09, 1.0 - near.z);
     vec3 halfway = normalize(light + vec3(0.0, 0.0, 1.0));
-    float key = pow(max(dot(n, halfway), 0.0), 60.0);
+    float key = pow(max(dot(near, halfway), 0.0), 60.0);
     vec3 other = normalize(normalize(vec3(0.55, -0.45, 0.70)) + vec3(0.0, 0.0, 1.0));
-    float fill = pow(max(dot(n, other), 0.0), 60.0);
+    float fill = pow(max(dot(near, other), 0.0), 60.0);
     body += WARM * (key * 0.50 + fill * 0.26) * steep;
 
-    // The lip stands proud: bright along its brow, a soft shadow behind it, and
-    // a gleam on each fold as it goes.
-    float brow = exp(-pow((past - 6.0) / 5.0, 2.0)) * going * smoothstep(-RIM, 0.0, inside);
-    body *= 1.0 - 0.20 * exp(-pow((past + 6.0) / 8.0, 2.0)) * going;
-    body += GOLD * brow * 0.20;
-    float gleam = smoothstep(0.06, 0.50, folds) * lip * through * through;
-    body += GOLD * gleam * 0.34;
+    // It gleams where it turns over the brink, but only here and there, and the
+    // streaks shine as they go. Past the brink it curls away into shade.
+    float brink = exp(-pow((inside - 2.5 + 9.0 * streaks) / 3.4, 2.0)) * lip;
+    body += GOLD * brink * (0.06 + 0.55 * smoothstep(-0.15, 0.45, streaks));
+    body += GOLD * smoothstep(0.10, 0.60, streaks) * lip * through * 0.40;
+    body *= 1.0 - 0.36 * smoothstep(0.0, -RIM, inside) * lip;
 
     // A thin bright line where tea meets china.
     float line = exp(-pow((edge - 1.1) / 0.8, 2.0));
@@ -387,23 +392,36 @@ void main() {
     pour += vec3(1.0, 0.80, 0.52) * 0.22 * exp(-pow((across - 0.72) / 0.14, 2.0));
     c = mix(c, pour, body);
 
-    // Froth where it lands: small bubbles, packed and jostling.
-    float landed = smoothstep(0.08, 0.14, through) * smoothstep(0.97, 0.82, through);
+    // Froth where it lands: bubbles of all sizes that swell, drift out and pop.
+    float landed = smoothstep(0.08, 0.14, through) * smoothstep(0.99, 0.80, through);
     vec2 v = p - uStream.xy;
-    float reach = 27.0 + 9.0 * noise(vec2(atan(v.y, v.x) * 1.6, uTime * 6.0));
-    float froth = landed * smoothstep(reach, reach * 0.45, length(v));
+    float far = length(v);
+    float reach = 26.0 + 16.0 * noise(v / max(far, 1.0) * 1.7 + vec2(uTime * 3.0, 4.0));
+    float froth = landed * smoothstep(reach, reach * 0.30, far);
     if (froth > 0.0) {
-      float best = 9.0;
-      vec2 cell = v / 6.2;
-      for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-        vec2 g = floor(cell) + vec2(i, j);
-        float beat = floor(uTime * 11.0 + hash(g) * 7.0);
-        vec2 at = g + 0.5 + 0.36 * (vec2(hash(g + beat), hash(g.yx - beat)) - 0.5) * 2.0;
-        best = min(best, length(cell - at));
+      float skins = 0.0;
+      float filled = 0.0;
+      for (int layer = 0; layer < 2; layer++) {
+        float size = layer == 0 ? 8.5 : 4.6;
+        vec2 cell = v / size + float(layer) * 7.3;
+        for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+          vec2 g = floor(cell) + vec2(i, j);
+          float seed = hash(g + float(layer) * 31.0);
+          float life = uTime * (2.6 + 3.4 * seed) + seed * 9.0;
+          float beat = floor(life);
+          float age = life - beat;
+          vec2 at = g + 0.5 + 0.8 * (vec2(hash(g + beat), hash(g.yx - beat)) - 0.5)
+                  + normalize(v + 0.01) * age * 0.35;
+          float r = (0.22 + 0.42 * hash(g - beat * 3.0)) * sin(3.14159 * age);
+          float d = length(cell - at);
+          filled = max(filled, smoothstep(r + 0.08, r - 0.10, d));
+          skins = max(skins, smoothstep(0.17, 0.0, abs(d - r + 0.05)) * smoothstep(0.08, 0.25, r));
+        }
       }
-      vec3 foam = exp(-soak(0.13)) * (0.66 + 0.55 * smoothstep(0.62, 0.30, best));
-      foam += WARM * smoothstep(0.20, 0.04, abs(best - 0.12)) * 0.25;
-      c = mix(c, foam, froth * 0.80);
+      float churn = noise(v * 0.16 + vec2(uTime * 5.0, -uTime * 4.0));
+      vec3 foam = exp(-soak(0.17 + 0.10 * churn - 0.06 * filled)) * (0.82 + 0.22 * churn);
+      foam += WARM * skins * 0.20;
+      c = mix(c, foam, froth * 0.78);
     }
   }
 
@@ -426,8 +444,7 @@ export class Tea {
     this.gl = gl;
     this.works = !!gl;
     if (!gl) return;
-    this.most = 3;       // sharpest it will draw, in dots per point
-    this.slow = 0;
+    this.sharp = new Sharpness();
     this.ripples = new Float32Array(RIPPLES * 4);
     this.bubbles = new Float32Array(BUBBLES * 4);
     this.drops = new Float32Array(DROPS * 4);
@@ -470,24 +487,14 @@ export class Tea {
     return this.places.get(name);
   }
 
-  // Match the canvas to its size on the page. If frames run late, draw fewer dots.
+  // Match the canvas to its size on the page.
   fit(width, height) {
-    const scale = Math.min(globalThis.devicePixelRatio || 1, this.most);
+    const scale = Math.min(globalThis.devicePixelRatio || 1, this.sharp.most);
     const w = Math.max(1, Math.round(width * scale));
     const h = Math.max(1, Math.round(height * scale));
     if (this.canvas.width !== w || this.canvas.height !== h) {
       this.canvas.width = w;
       this.canvas.height = h;
-    }
-    this.scale = scale;
-  }
-
-  // Told how long each frame took, in seconds.
-  watch(seconds) {
-    this.slow = this.slow * 0.97 + (seconds > 0.024 && seconds < 0.2 ? 0.03 : 0);
-    if (this.slow > 0.6 && this.most > 1) {
-      this.most = this.most > 2 ? 2 : this.most > 1.5 ? 1.5 : 1;
-      this.slow = 0;
     }
   }
 

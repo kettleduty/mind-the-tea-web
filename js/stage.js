@@ -142,7 +142,7 @@ export class Stage {
     requestAnimationFrame(this.frame);
     const now = performance.now() / 1000;
     const dt = Math.min(now - this.last, 0.1);
-    this.tea.watch(now - this.last);
+    this.tea.sharp?.watch(now - this.last);
     this.last = now;
 
     const before = this.slosh.lost;

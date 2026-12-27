@@ -11,7 +11,7 @@ It is for tuning how the tea moves and for trying out the game. Everything runs 
 | `js/slosh.js` | The sum that moves the tea, and every number behind it |
 | `js/sense.js` | What the phone feels: tilt, stillness, a drop |
 | `js/picture.js` | Turns the sum into what is drawn |
-| `js/tea.js` | Draws it on the graphics chip |
+| `js/tea.js`, `js/sharp.js` | Draws it on the graphics chip, as sharply as the phone can manage |
 | `js/stage.js` | Runs all of that on every frame |
 | `js/turns.js` | The rules: turns, passes, penalties, ties |
 | `js/dares.js`, `js/deal.js` | The dares, and how they are dealt |
