@@ -1,0 +1,178 @@
+/* Plain on purpose. The boldness goes on the tea. */
+
+@font-face {
+  font-family: Caprasimo;
+  src: url("fonts/Caprasimo.woff2") format("woff2");
+  font-display: swap;
+}
+
+:root {
+  --table: #24786a;
+  --table-dark: #1b6154;
+  --card: #fffdf6;
+  --cream: #fffdf6;
+  --ink: #14201e;
+  --quiet: #47605b;
+  --mustard: #f3b52f;
+  --red: #c8281f;
+  --blue: #1e4c8f;
+  --outline: #4a230d;
+  --title: Caprasimo, "Cooper Black", Georgia, serif;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html {
+  height: 100%;
+  background: var(--table);
+  -webkit-text-size-adjust: 100%;
+}
+/* While the cup is on screen, the edges of Safari match its china. */
+html.playing { background: var(--cream); overflow: hidden; overscroll-behavior: none; }
+
+body {
+  margin: 0;
+  min-height: 100%;
+  color: var(--cream);
+  font: 17px/1.4 system-ui, -apple-system, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button, input, select, textarea { font: inherit; color: var(--ink); }
+button { cursor: pointer; touch-action: manipulation; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--mustard); outline-offset: 2px; }
+
+h1, h2 { font-family: var(--title); font-weight: 400; line-height: 1.02; margin: 0; }
+
+/* Menus */
+
+.page {
+  max-width: 460px;
+  margin: 0 auto;
+  padding: calc(28px + env(safe-area-inset-top)) 26px calc(28px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.page h1 { font-size: clamp(44px, 15vw, 62px); }
+.page h1 + .tagline { margin: -6px 0 6px; font-size: 20px; }
+.small { font-size: 15px; margin: 0; }
+.dark { color: var(--quiet); }
+
+.choices { display: grid; gap: 12px; }
+.card {
+  display: block;
+  width: 100%;
+  min-height: 72px;
+  padding: 14px 18px;
+  text-align: left;
+  background: var(--card);
+  border: 0;
+  border-radius: 20px;
+  box-shadow: 0 3px 0 var(--table-dark);
+}
+.card b { display: block; font: 400 24px/1.1 var(--title); }
+.card span { color: var(--quiet); font-size: 15px; }
+.card:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--table-dark); }
+
+.main, .second {
+  min-height: 56px;
+  padding: 10px 20px;
+  border: 0;
+  border-radius: 18px;
+  font-weight: 600;
+  flex: 1;
+}
+.main { background: var(--mustard); }
+.second { background: #e9e3d3; }
+.plain { min-height: 44px; padding: 8px 12px; border: 0; background: none; font-weight: 600; text-decoration: underline; }
+
+.either { display: flex; gap: 4px; border: 0; margin: 0; padding: 4px; border-radius: 16px; background: var(--table-dark); }
+.either legend { float: left; padding: 10px 14px 0 10px; font-weight: 600; }
+.either label { flex: 1; position: relative; }
+.either input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; }
+.either span { display: grid; place-items: center; min-height: 44px; padding: 4px 10px; border-radius: 13px; font-weight: 600; }
+.either input:checked + span { background: var(--card); color: var(--ink); }
+.either input:focus-visible + span { outline: 3px solid var(--mustard); }
+
+dialog {
+  max-width: 340px;
+  border: 0;
+  border-radius: 20px;
+  padding: 22px;
+  color: var(--ink);
+  background: var(--card);
+}
+dialog::backdrop { background: rgb(10 25 22 / 55%); }
+dialog p { margin: 0 0 18px; white-space: pre-line; }
+dialog form { display: flex; }
+
+/* The cup */
+
+#stage {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  overflow: hidden;
+  background: var(--cream);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+#stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.slops { position: absolute; inset: 0; pointer-events: none; }
+.slop {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  font: 48px/1 var(--title);
+  font-variant-numeric: tabular-nums;
+  color: var(--cream);
+  -webkit-text-stroke: 7px var(--outline);
+  paint-order: stroke fill;
+  animation: pop 0.2s ease-out;
+}
+.slop.going { opacity: 0; transition: opacity 0.2s 0.6s; }
+@keyframes pop { from { transform: translate(-50%, -50%) scale(0.6); opacity: 0; } }
+
+/* The tuning panel */
+
+.panel {
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  bottom: calc(22px + env(safe-area-inset-bottom));
+  max-height: 52%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 22px;
+  color: var(--ink);
+  background: rgb(255 253 246 / 95%);
+  box-shadow: 0 3px 0 rgb(60 25 5 / 45%);
+}
+.panel.away { display: none; }
+.panel .row { display: flex; gap: 8px; align-items: center; }
+.panel .row > .either { flex: 1; background: #e9e3d3; }
+.panel .either input:checked + span { background: var(--table); color: var(--cream); }
+.panel .main, .panel .second { min-height: 46px; padding: 6px 10px; border-radius: 14px; }
+.panel h2 { font-size: 20px; margin: 10px 0 2px; }
+.readings { display: flex; margin: 0; text-align: center; }
+.readings div { flex: 1; }
+.readings dt { font-size: 13px; color: var(--quiet); }
+.readings dd { margin: 0; font: 25px/1.1 var(--title); font-variant-numeric: tabular-nums; }
+.scroll { overflow-y: auto; min-height: 0; padding: 0 4px; touch-action: pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.scroll textarea { width: 100%; font-size: 16px; user-select: text; -webkit-user-select: text; }
+.slider { display: grid; grid-template-columns: 1fr auto; padding: 7px 0; font-size: 15px; }
+.slider output { font-weight: 700; font-variant-numeric: tabular-nums; }
+.slider.changed output { color: var(--red); }
+.slider.changed output::after { content: " changed"; font-weight: 400; }
+.slider input { grid-column: 1 / -1; width: 100%; height: 32px; margin: 0; accent-color: var(--table); }
+
+@media (prefers-reduced-motion: reduce) {
+  .slop { animation: none; }
+}
