@@ -49,6 +49,8 @@ button { cursor: pointer; touch-action: manipulation; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--mustard); outline-offset: 2px; }
 
 h1, h2 { font-family: var(--title); font-weight: 400; line-height: 1.02; margin: 0; }
+/* Lines of about the same length, so that no word is left on its own at the end. */
+h1, h2, .small, .safety, .note, .words, dialog p, .sheet p { text-wrap: balance; }
 
 /* Menus */
 
@@ -162,7 +164,7 @@ h1, h2 { font-family: var(--title); font-weight: 400; line-height: 1.02; margin:
 /* The list at the end */
 
 .together { white-space: nowrap; }
-.page .result { font-size: clamp(32px, 9.8vw, 42px); text-wrap: balance; overflow-wrap: anywhere; }
+.page .result { font-size: clamp(32px, 9.8vw, 42px); overflow-wrap: anywhere; }
 .totals { list-style: none; margin: 0; padding: 6px 18px; border-radius: 20px; background: var(--card); color: var(--ink); box-shadow: 0 3px 0 var(--table-dark); }
 .totals li { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; font-size: 20px; }
 .totals li + li { border-top: 1px solid #dfd8c6; }
@@ -261,7 +263,7 @@ dialog form { display: flex; }
 .whose { min-width: 0; font-size: 28px; font-weight: 700; line-height: 1.05; }
 .seconds { display: grid; place-items: center; width: 76px; height: 76px; border-radius: 50%; background: var(--red); color: var(--cream); }
 .seconds b { font: 50px/1 var(--title); font-variant-numeric: tabular-nums; }
-.words { grid-column: 1 / -1; font: calc(26px * var(--part))/1.1 var(--title); text-wrap: balance; }
+.words { grid-column: 1 / -1; font: calc(26px * var(--part))/1.1 var(--title); }
 .quick .words, [data-step="read"] .words { font-size: calc(34px * var(--part)); }
 .note { grid-column: 1 / -1; font-size: 17px; color: var(--quiet); }
 
