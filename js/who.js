@@ -54,7 +54,8 @@ export class WhoIsIn {
     this.find = (name) => root.querySelector(`[data-is="${name}"]`);
     this.find('add').addEventListener('click', () => {
       this.players.push({ name: spareName(this.players.map((p) => p.name)), cup: 'mug' });
-      this.changed();
+      this.save();
+      this.draw();
     });
     root.querySelectorAll('input[name="rounds"]').forEach((dot) => {
       dot.checked = Number(dot.value) === store.rounds;
@@ -76,18 +77,34 @@ export class WhoIsIn {
     this.draw();
   }
 
-  changed() {
+  save() {
     this.players = tidy(this.players);
     this.store.players = this.players;
     this.store.save();
-    this.draw();
   }
 
+  // A row for each player, made again when somebody joins, leaves or moves.
   draw() {
-    const many = this.players.length;
-    this.find('seats').replaceChildren(...this.players.map((player, i) => this.seat(player, i)));
-    this.find('add').hidden = many >= MOST;
+    this.find('seats').replaceChildren(...this.players.map((player, i) => this.seat(i)));
+    this.find('add').hidden = this.players.length >= MOST;
+    this.write();
+  }
+
+  // When only a name or a cup changes, the rows stay where they are, so that a tap
+  // on the next name still lands while the last one is being saved.
+  write() {
     this.find('first').textContent = `${this.players[0].name} goes first, holding the phone flat.`;
+    [...this.find('seats').children].forEach((seat, i) => {
+      const { name, cup } = this.players[i];
+      const [up, out] = seat.querySelectorAll('.nudge');
+      seat.querySelector('.name').value = name;
+      seat.querySelector('use').setAttribute('href', `#cup-${cup}`);
+      seat.querySelector('.which span').textContent = CUP_WORDS[cup].join(', ');
+      seat.querySelector('select').value = cup;
+      seat.querySelector('select').setAttribute('aria-label', `Cup for ${name}`);
+      up.setAttribute('aria-label', `Move ${name} up`);
+      out.setAttribute('aria-label', `Remove ${name}`);
+    });
     this.fit();
   }
 
@@ -95,40 +112,34 @@ export class WhoIsIn {
     this.find('seats').querySelectorAll('.name').forEach(fitBox);
   }
 
-  seat(player, i) {
+  seat(i) {
     const seat = document.getElementById('seat').content.firstElementChild.cloneNode(true);
     const name = seat.querySelector('.name');
     const cup = seat.querySelector('select');
     const [up, out] = seat.querySelectorAll('.nudge');
 
-    name.value = player.name;
     name.maxLength = LONGEST;
     name.setAttribute('aria-label', `Name of player ${i + 1}`);
     name.addEventListener('focus', () => name.select());
     name.addEventListener('keydown', (e) => { if (e.key === 'Enter') name.blur(); });
     name.addEventListener('blur', () => {
-      const typed = name.value.trim().replace(/\s+/g, ' ');
-      if (typed === player.name) { name.value = typed; return; }
-      const others = this.players.filter((p) => p !== player).map((p) => p.name);
-      player.name = typed || spareName(others);
-      this.changed();
+      const others = this.players.filter((p, at) => at !== i).map((p) => p.name);
+      this.players[i].name = name.value.trim().replace(/\s+/g, ' ') || spareName(others);
+      this.save();
+      this.write();
     });
 
-    seat.querySelector('use').setAttribute('href', `#cup-${player.cup}`);
-    seat.querySelector('.which span').textContent = CUP_WORDS[player.cup].join(', ');
-    cup.append(...CUPS.map((key) => new Option(CUP_WORDS[key].join(', '), key, false, key === player.cup)));
-    cup.setAttribute('aria-label', `Cup for ${player.name}`);
-    cup.addEventListener('change', () => { player.cup = cup.value; this.changed(); });
+    cup.append(...CUPS.map((key) => new Option(CUP_WORDS[key].join(', '), key)));
+    cup.addEventListener('change', () => { this.players[i].cup = cup.value; this.save(); this.write(); });
 
     up.disabled = i === 0;
-    up.setAttribute('aria-label', `Move ${player.name} up`);
     up.addEventListener('click', () => {
       this.players.splice(i - 1, 0, ...this.players.splice(i, 1));
-      this.changed();
+      this.save();
+      this.draw();
     });
     out.disabled = this.players.length <= FEWEST;
-    out.setAttribute('aria-label', `Remove ${player.name}`);
-    out.addEventListener('click', () => { this.players.splice(i, 1); this.changed(); });
+    out.addEventListener('click', () => { this.players.splice(i, 1); this.save(); this.draw(); });
     return seat;
   }
 }
