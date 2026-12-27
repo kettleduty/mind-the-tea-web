@@ -124,7 +124,7 @@ export class Tuner {
     this.find('angle').textContent = `${stage.sense.tilt.toFixed(1)}°`;
     const moved = stage.sense.stillness.over(stage.sense.numbers.stillFor);
     this.find('still').textContent = moved
-      ? `Moving ${moved.pull.toFixed(4)} g, turning ${moved.turn.toFixed(4)}. ${stage.sense.putDown() ? 'On a table.' : 'In a hand.'}`
+      ? `Moving ${moved.pull.toFixed(4)} g, turning ${moved.turn.toFixed(4)}.\n${stage.sense.putDown() ? 'On a table.' : 'In a hand.'}`
       : 'Moving: wait a moment.';
   }
 
@@ -138,7 +138,7 @@ export class Tuner {
       'Mind the Tea, my numbers',
       ...list(TEA, stage.slosh.numbers, NUMBERS),
       ...list(FEEL, stage.sense.numbers, SENSING),
-      `Now: ${this.cup}, fullness ${stage.slosh.fullness.toFixed(2)}, lost ${whole(stage.lost)} ml. ${this.find('still').textContent}`,
+      `Now: ${this.cup}, fullness ${stage.slosh.fullness.toFixed(2)}, lost ${whole(stage.lost)} ml. ${this.find('still').textContent.replace('\n', ' ')}`,
       document.querySelector('[data-is="version"]').textContent,
     ].join('\n');
   }
