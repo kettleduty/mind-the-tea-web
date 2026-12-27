@@ -104,7 +104,7 @@ function pickDrink(drink) {
   store.drink = drink;
   store.save();
   stage.picture.drink = drink;
-  stageBox.dataset.drink = drink;
+  document.documentElement.dataset.drink = drink;
   const last = drink === 'coffee' ? 'the Coffee' : 'the Tea';
   document.title = `Mind ${last}`;
   named('name').replaceChildren('Mind', document.createElement('br'), last);

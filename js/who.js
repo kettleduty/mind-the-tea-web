@@ -2,6 +2,7 @@
 // settings. Nobody has to type anything, and it is all remembered on this phone.
 
 import { CUPS } from './slosh.js';
+import { fitBox } from './fit.js';
 
 export const NAMES = Object.freeze([
   'Milk', 'Two Sugars', 'Biscuit', 'Teaspoon', 'Saucer', 'Kettle', 'Cosy', 'Crumpet', 'Scone', 'Crumbs',
@@ -45,12 +46,6 @@ export function tidy(saved) {
   return players.map((p, i) => ({ ...p, name: names[i] }));
 }
 
-const make = (tag, props = {}, ...inside) => {
-  const element = Object.assign(document.createElement(tag), props);
-  element.append(...inside);
-  return element;
-};
-
 export class WhoIsIn {
   constructor(root, store) {
     this.root = root;
@@ -70,6 +65,7 @@ export class WhoIsIn {
       box.checked = store[name];
       box.addEventListener('change', () => { store[name] = box.checked; store.save(); });
     }
+    addEventListener('resize', () => this.fit());
     this.draw();
   }
 
@@ -92,14 +88,21 @@ export class WhoIsIn {
     this.find('seats').replaceChildren(...this.players.map((player, i) => this.seat(player, i)));
     this.find('add').hidden = many >= MOST;
     this.find('first').textContent = `${this.players[0].name} goes first, holding the phone flat.`;
+    this.fit();
+  }
+
+  fit() {
+    this.find('seats').querySelectorAll('.name').forEach(fitBox);
   }
 
   seat(player, i) {
-    const name = make('input', {
-      type: 'text', className: 'name', value: player.name, maxLength: LONGEST,
-      autocomplete: 'off', spellcheck: false, enterKeyHint: 'done', autocapitalize: 'words',
-    });
-    name.setAttribute('autocorrect', 'off');
+    const seat = document.getElementById('seat').content.firstElementChild.cloneNode(true);
+    const name = seat.querySelector('.name');
+    const cup = seat.querySelector('select');
+    const [up, out] = seat.querySelectorAll('.nudge');
+
+    name.value = player.name;
+    name.maxLength = LONGEST;
     name.setAttribute('aria-label', `Name of player ${i + 1}`);
     name.addEventListener('focus', () => name.select());
     name.addEventListener('keydown', (e) => { if (e.key === 'Enter') name.blur(); });
@@ -111,24 +114,21 @@ export class WhoIsIn {
       this.changed();
     });
 
-    const cup = make('select', {}, ...CUPS.map((key) =>
-      make('option', { value: key, selected: key === player.cup }, CUP_WORDS[key].join(', '))));
+    seat.querySelector('use').setAttribute('href', `#cup-${player.cup}`);
+    seat.querySelector('.which span').textContent = CUP_WORDS[player.cup].join(', ');
+    cup.append(...CUPS.map((key) => new Option(CUP_WORDS[key].join(', '), key, false, key === player.cup)));
     cup.setAttribute('aria-label', `Cup for ${player.name}`);
     cup.addEventListener('change', () => { player.cup = cup.value; this.changed(); });
-    const [what, level] = CUP_WORDS[player.cup];
-    const face = make('span', {}, make('b', {}, what), make('small', {}, level));
-    face.setAttribute('aria-hidden', 'true');
 
-    const up = make('button', { type: 'button', className: 'nudge', disabled: i === 0 }, '↑');
+    up.disabled = i === 0;
     up.setAttribute('aria-label', `Move ${player.name} up`);
     up.addEventListener('click', () => {
       this.players.splice(i - 1, 0, ...this.players.splice(i, 1));
       this.changed();
     });
-    const out = make('button', { type: 'button', className: 'nudge', disabled: this.players.length <= FEWEST }, '×');
+    out.disabled = this.players.length <= FEWEST;
     out.setAttribute('aria-label', `Remove ${player.name}`);
     out.addEventListener('click', () => { this.players.splice(i, 1); this.changed(); });
-
-    return make('li', {}, name, make('label', { className: 'cup' }, face, cup), up, out);
+    return seat;
   }
 }
