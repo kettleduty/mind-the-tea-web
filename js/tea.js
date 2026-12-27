@@ -157,14 +157,16 @@ vec3 soak(float depth) {
   return mix(a, uShadow, smoothstep(0.86, 1.55, depth));
 }
 
-// A window with four panes, seen in the tea. 0 to 1.
+// A window seen in the tea, two panes across and three down. 0 to 1. Not four
+// panes, because four wavy ones look like the Windows logo.
 float window(vec2 p) {
   vec2 q = p - vec2(-0.235 * uSize.x, 0.13 * uSize.y);
   q = mat2(0.985, 0.17, -0.17, 0.985) * q;
   q.x -= q.y * 0.10;
-  vec2 pane = abs(abs(q) - vec2(26.5, 33.0)) - vec2(21.5, 28.0);
+  float row = clamp(round(q.y / 50.0), -1.0, 1.0);
+  vec2 pane = abs(vec2(abs(q.x) - 24.5, q.y - 50.0 * row)) - vec2(20.0, 20.5);
   float corner = length(max(pane + 4.0, 0.0)) + min(max(pane.x + 4.0, pane.y + 4.0), 0.0) - 4.0;
-  return smoothstep(3.6, -4.4, corner) * (0.62 + 0.38 * smoothstep(-75.0, 75.0, q.y));
+  return smoothstep(3.6, -4.4, corner) * (0.62 + 0.38 * smoothstep(-85.0, 85.0, q.y));
 }
 
 void main() {
