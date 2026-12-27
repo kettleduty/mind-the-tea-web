@@ -15,8 +15,8 @@
 <link rel="apple-touch-icon" href="icons/180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/192.png">
 <link rel="preload" href="fonts/Caprasimo.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=5ccc8949">
-<script type="importmap">{"imports":{"./js/dares.js":"./js/dares.js?v=5ccc8949","./js/deal.js":"./js/deal.js?v=5ccc8949","./js/fit.js":"./js/fit.js?v=5ccc8949","./js/hold.js":"./js/hold.js?v=5ccc8949","./js/main.js":"./js/main.js?v=5ccc8949","./js/picture.js":"./js/picture.js?v=5ccc8949","./js/play.js":"./js/play.js?v=5ccc8949","./js/samples.js":"./js/samples.js?v=5ccc8949","./js/sense.js":"./js/sense.js?v=5ccc8949","./js/sharp.js":"./js/sharp.js?v=5ccc8949","./js/slosh.js":"./js/slosh.js?v=5ccc8949","./js/sound.js":"./js/sound.js?v=5ccc8949","./js/stage.js":"./js/stage.js?v=5ccc8949","./js/store.js":"./js/store.js?v=5ccc8949","./js/tea.js":"./js/tea.js?v=5ccc8949","./js/tune.js":"./js/tune.js?v=5ccc8949","./js/turns.js":"./js/turns.js?v=5ccc8949","./js/voice.js":"./js/voice.js?v=5ccc8949","./js/who.js":"./js/who.js?v=5ccc8949"}}</script>
+<link rel="stylesheet" href="style.css?v=e9fd2594">
+<script type="importmap">{"imports":{"./js/dares.js":"./js/dares.js?v=e9fd2594","./js/deal.js":"./js/deal.js?v=e9fd2594","./js/fit.js":"./js/fit.js?v=e9fd2594","./js/hold.js":"./js/hold.js?v=e9fd2594","./js/main.js":"./js/main.js?v=e9fd2594","./js/picture.js":"./js/picture.js?v=e9fd2594","./js/play.js":"./js/play.js?v=e9fd2594","./js/samples.js":"./js/samples.js?v=e9fd2594","./js/sense.js":"./js/sense.js?v=e9fd2594","./js/sharp.js":"./js/sharp.js?v=e9fd2594","./js/slosh.js":"./js/slosh.js?v=e9fd2594","./js/sound.js":"./js/sound.js?v=e9fd2594","./js/stage.js":"./js/stage.js?v=e9fd2594","./js/store.js":"./js/store.js?v=e9fd2594","./js/tea.js":"./js/tea.js?v=e9fd2594","./js/tune.js":"./js/tune.js?v=e9fd2594","./js/turns.js":"./js/turns.js?v=e9fd2594","./js/voice.js":"./js/voice.js?v=e9fd2594","./js/who.js":"./js/who.js?v=e9fd2594"}}</script>
 </head>
 <body>
 
@@ -28,13 +28,13 @@
     <button type="button" class="card" data-mode="round"><b>The Round</b><span data-is="turns">Three turns each</span></button>
     <button type="button" class="card" data-go="tune"><b data-is="tune-name">Tune the tea</b><span>A slider for every number</span></button>
   </nav>
-  <fieldset class="either">
-    <legend>Drink</legend>
+  <div class="either" role="radiogroup" aria-labelledby="drink-words">
+    <b id="drink-words">Drink</b>
     <label><input type="radio" name="drink" value="tea"><span>Tea</span></label>
     <label><input type="radio" name="drink" value="coffee"><span>Coffee</span></label>
-  </fieldset>
+  </div>
   <p class="small">Lock the picture upright first: swipe down from the top right of the phone and tap the padlock with an arrow round it.</p>
-  <p class="small" data-is="version">Version 6</p>
+  <p class="small" data-is="version">Version 7</p>
 </main>
 
 <main id="who" class="page" hidden>
@@ -44,12 +44,12 @@
   <p class="small">Put names in the order you are sitting, clockwise. Tap a cup for an easier or harder one.</p>
   <ol class="seats" data-is="seats"></ol>
   <button type="button" class="add" data-is="add">Add a player</button>
-  <fieldset class="either" data-is="rounds">
-    <legend>Rounds</legend>
+  <div class="either" role="radiogroup" aria-labelledby="rounds-words" data-is="rounds">
+    <b id="rounds-words">Rounds</b>
     <label><input type="radio" name="rounds" value="1"><span>1</span></label>
     <label><input type="radio" name="rounds" value="3"><span>3</span></label>
     <label><input type="radio" name="rounds" value="5"><span>5</span></label>
-  </fieldset>
+  </div>
   <label class="switch"><input type="checkbox" data-is="aloud"><span>Read dares aloud</span></label>
   <label class="switch"><input type="checkbox" data-is="sound"><span>Sounds</span></label>
   <label class="switch"><input type="checkbox" data-is="seated"><span>Seated dares only</span></label>
@@ -142,7 +142,7 @@
 
   <section id="tune" class="panel" hidden>
     <div class="row">
-      <div class="either">
+      <div class="either" role="radiogroup" aria-label="Cup">
         <label><input type="radio" name="cup" value="beaker"><span>Beaker</span></label>
         <label><input type="radio" name="cup" value="mug" checked><span>Mug</span></label>
         <label><input type="radio" name="cup" value="china"><span>China</span></label>
@@ -179,6 +179,6 @@
 </dialog>
 
 <noscript><p class="page">This page needs JavaScript, because the tea is worked out on your phone.</p></noscript>
-<script type="module" src="js/main.js?v=5ccc8949"></script>
+<script type="module" src="js/main.js?v=e9fd2594"></script>
 </body>
 </html>
