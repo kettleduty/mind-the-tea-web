@@ -280,7 +280,7 @@ void main() {
       streaks = noise(vec2(fan * 0.062 + 3.0, in2 * 0.011 + uTime * 2.1))
               + 0.5 * noise(vec2(fan * 0.170, in2 * 0.019 + uTime * 3.7)) - 0.75;
       atShore += -uLip.zw * lip * 0.42;
-      streakSlope = side * streaks * lip * 0.75;
+      streakSlope = side * streaks * lip * 0.55;
     }
 
     vec2 slope = atShore + streakSlope + bend;
@@ -289,8 +289,10 @@ void main() {
 
     // How deep it is here: a lip of gold at the shore, dark in the middle.
     float full = 0.14 + 0.86 * pow(uLevel, 0.8);
+    // Well away from the walls it no longer matters which of them is nearest.
+    float inwards = mix(edge, inside, smoothstep(30.0, 95.0, inside));
     float depth = 0.20 * smoothstep(-1.5, 4.0, edge) * mix(0.62, 1.0, uLevel)
-                + 0.80 * (1.0 - exp(-max(edge - 1.0, 0.0) / 46.0)) * full;
+                + 0.80 * (1.0 - exp(-max(inwards - 1.0, 0.0) / 46.0)) * full;
     depth = min(depth, 0.24 + 0.012 * max(inside + 8.0, 0.0) + 0.0004 * pow(max(inside + 8.0, 0.0), 2.0));
     float wide = smoothstep(0.0, 70.0, edge) * uLevel;
     depth += 0.30 * tilt * wide;
@@ -329,8 +331,9 @@ void main() {
     // It gleams where it turns over the brink, but only here and there, and the
     // streaks shine as they go. Past the brink it curls away into shade.
     float brink = exp(-pow((inside - 2.5 + 9.0 * streaks) / 3.4, 2.0)) * lip;
-    body += GOLD * brink * (0.06 + 0.55 * smoothstep(-0.15, 0.45, streaks));
-    body += GOLD * smoothstep(0.10, 0.60, streaks) * lip * through * 0.40;
+    body += GOLD * brink * (0.05 + 0.38 * smoothstep(-0.15, 0.45, streaks));
+    body += GOLD * smoothstep(0.10, 0.60, streaks) * lip * through * 0.24;
+    body *= 1.0 - 0.20 * smoothstep(0.05, -0.45, streaks) * lip * through;
     body *= 1.0 - 0.36 * smoothstep(0.0, -RIM, inside) * lip;
 
     // A thin bright line where tea meets china.
@@ -522,7 +525,7 @@ export class Tea {
     gl.uniform4f(this.place('uLip'), lip.x, lip.y, lip.nx, lip.ny);
     two('uLipSize', lip.along, lip.back);
 
-    const inks = DRINKS[picture.drink];
+    const inks = picture.inks ?? DRINKS[picture.drink];
     gl.uniform3fv(this.place('uEdge'), soaks(inks.edge));
     gl.uniform3fv(this.place('uMiddle'), soaks(inks.middle));
     gl.uniform3fv(this.place('uShadow'), soaks(inks.shadow));

@@ -37,7 +37,7 @@ export class Play {
       hold(is.isdown, HOLD, () => this.game.cupDown(stage.lost)),
     ];
     is.pause.addEventListener('click', () => this.game.pause());
-    is.carryon.addEventListener('click', () => { this.game.resume(); this.show(); });
+    is.carryon.addEventListener('click', () => { stage.sound.wake(); this.game.resume(); this.show(); });
     is.endgame.addEventListener('click', () => { this.end(); leave(); });
     is.brew.addEventListener('click', () => this.game.brew());
 
@@ -70,6 +70,8 @@ export class Play {
   end() {
     this.game = null;
     this.stage.stop();
+    this.stage.sound.quiet = false;
+    this.stage.sound.talking = false;
     this.voice.stop();
   }
 
@@ -91,6 +93,7 @@ export class Play {
         break;
       case 'count':
         stage.picture.ripple(0, 0, 0.8);
+        stage.sound.play('spoon');
         this.show();
         break;
       case 'table':
@@ -101,15 +104,21 @@ export class Play {
         const pad = this.is.pad.getBoundingClientRect();
         const at = stage.place(pad.left + pad.width / 2, pad.top + pad.height / 2);
         if (Math.abs(at.x) < width && Math.abs(at.y) < height) stage.picture.ripple(at.x, at.y, 1);
+        stage.sound.play('clink');
         break;
       }
+      case 'cupDown':
+        stage.sound.play('setDown');
+        break;
       case 'pause':
         voice.stop();
+        stage.sound.hush();
         this.show();
         break;
       case 'step':
         if (['pour', 'level', 'dare', 'down'].includes(detail)) stage.sense.forget();
         if (detail === 'read') voice.say(this.dareWords(game.dare));
+        if (detail === 'dare') stage.sound.play('go');
         if (detail === 'pass') {
           voice.say(`Pass to ${game.next.name}.${game.turnTotal ? ` ${capital(millilitres(game.turnTotal))}.` : ''}`);
         }
@@ -261,6 +270,8 @@ export class Play {
     });
     if (this.game !== game) return;
     stage.live = game.live;
+    stage.sound.quiet = !!game.paused;
+    stage.sound.talking = this.voice.talking;
     this.numbers();
   }
 

@@ -65,7 +65,7 @@ export class WhoIsIn {
       dot.checked = Number(dot.value) === store.rounds;
       dot.addEventListener('change', () => { store.rounds = Number(dot.value); store.save(); });
     });
-    for (const name of ['aloud', 'seated']) {
+    for (const name of ['aloud', 'sound', 'seated']) {
       const box = this.find(name);
       box.checked = store[name];
       box.addEventListener('change', () => { store[name] = box.checked; store.save(); });

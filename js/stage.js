@@ -9,8 +9,9 @@ import { Tea } from './tea.js';
 const EDGE = 16; // hands grip here, so touches do not count
 
 export class Stage {
-  constructor(element, { numbers, sensing } = {}) {
+  constructor(element, { numbers, sensing, sound } = {}) {
     this.element = element;
+    this.sound = sound;
     this.slosh = new Slosh(numbers);
     this.pacer = new Pacer(this.slosh);
     this.sense = new Sense(sensing);
@@ -32,8 +33,11 @@ export class Stage {
     globalThis.visualViewport?.addEventListener('resize', () => this.layout());
 
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && this.running) this.stayAwake();
+      if (document.hidden) this.sound.hush();
+      else if (this.running) this.stayAwake();
     });
+    // After a phone call Safari may need another touch before it plays again.
+    element.addEventListener('pointerup', () => this.sound.wake());
 
     // Stop Safari treating a grip as a zoom, a scroll, a text selection or a
     // swipe back to the last page.
@@ -60,11 +64,18 @@ export class Stage {
     const phone = Math.min(screen.width, screen.height) < 600;
     const held = phone ? angle : 0;
     const sideways = Math.abs(held) === 90 || held === 270;
-    const width = sideways ? innerHeight : innerWidth;
-    const height = sideways ? innerWidth : innerHeight;
+    // Opened from the Home Screen, an iPhone may leave its status bar out of
+    // innerHeight, although the page runs behind it.
+    const wide = innerWidth;
+    const tall = navigator.standalone ? Math.max(innerHeight, this.edges.offsetHeight) : innerHeight;
+    this.middle = { x: wide / 2, y: tall / 2 };
+    const width = sideways ? tall : wide;
+    const height = sideways ? wide : tall;
     this.held = held;
     this.turned = angle - held;
     const { style } = this.element;
+    style.left = `${this.middle.x}px`;
+    style.top = `${this.middle.y}px`;
     style.width = `${width}px`;
     style.height = `${height}px`;
     style.transform = held ? `translate(-50%, -50%) rotate(${-held}deg)` : 'translate(-50%, -50%)';
@@ -81,8 +92,8 @@ export class Stage {
 
   // A touch, as points from the middle of the cup, up being up.
   place(clientX, clientY) {
-    const x = clientX - innerWidth / 2;
-    const y = innerHeight / 2 - clientY;
+    const x = clientX - this.middle.x;
+    const y = this.middle.y - clientY;
     const a = (-this.held * Math.PI) / 180;
     return { x: x * Math.cos(a) - y * Math.sin(a), y: x * Math.sin(a) + y * Math.cos(a) };
   }
@@ -106,6 +117,7 @@ export class Stage {
     this.live = false;
     this.lock?.release?.().catch(() => {});
     this.lock = null;
+    this.sound.rest();
   }
 
   // Keep the screen from dimming in the middle of a dare.
@@ -124,6 +136,7 @@ export class Stage {
     this.picture.settled();
     this.slosh.topUp();
     this.picture.pour(seconds);
+    this.sound.pour(seconds);
     this.endSlop();
   }
 
@@ -154,6 +167,11 @@ export class Stage {
     const [px, py] = toPicture(pull.x, pull.y, this.turned);
     this.picture.update(dt, this.slosh, { x, y }, { x: px, y: py, z: pull.z }, this.live, ml);
     this.showSlop(now, before, ml);
+    this.sound.tea(dt, {
+      fullness: this.picture.fullness,
+      swing: Math.hypot(this.slosh.vx, this.slosh.vy) / (this.picture.hold * 2 * Math.PI * this.slosh.numbers.rocks),
+      ml,
+    });
     this.onFrame(dt, now);
     this.tea.draw(this.picture, this.ring);
   }

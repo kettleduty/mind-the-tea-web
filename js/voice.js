@@ -4,6 +4,13 @@ export class Voice {
   constructor(synth = globalThis.speechSynthesis) {
     this.synth = synth ?? null;
     this.on = true;
+    this.until = 0;
+  }
+
+  // Speaking now, as far as anyone can tell: Safari does not always say when a
+  // line has ended, so none lasts longer than it possibly could.
+  get talking() {
+    return performance.now() < this.until;
   }
 
   // Safari lets a page speak only after a tap has made it speak once. A silent
@@ -27,12 +34,16 @@ export class Voice {
       this.line.lang = 'en-GB';
       const better = this.bestVoice();
       if (better) this.line.voice = better;
+      this.until = performance.now() + 1500 + 90 * words.length;
+      this.line.onend = () => { this.until = 0; };
       this.synth.speak(this.line);
     }, busy ? 90 : 0);
   }
 
   stop() {
     clearTimeout(this.wait);
+    if (this.line) this.line.onend = null;
+    this.until = 0;
     this.synth?.cancel();
   }
 

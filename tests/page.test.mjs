@@ -24,3 +24,17 @@ test('the drink is never written into the code where a coffee drinker would see 
   assert.match(page, /data-is="name"/);
   assert.match(page, /data-is="tagline"/);
 });
+
+test('it can be opened from the Home Screen, with every icon it promises', () => {
+  const page = read('index.html');
+  const manifest = JSON.parse(read('manifest.webmanifest'));
+  assert.equal(manifest.display, 'standalone');
+  // The size of a PNG is written near its start.
+  const size = (name) => {
+    const file = readFileSync(new URL(name, root));
+    return `${file.readUInt32BE(16)}x${file.readUInt32BE(20)}`;
+  };
+  for (const icon of manifest.icons) assert.equal(size(icon.src), icon.sizes);
+  assert.equal(size(page.match(/rel="apple-touch-icon" href="([^"]+)"/)[1]), '180x180');
+  assert.match(page, /rel="manifest" href="manifest\.webmanifest"/);
+});

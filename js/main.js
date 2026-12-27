@@ -8,6 +8,7 @@ import { Tuner } from './tune.js';
 import { WhoIsIn } from './who.js';
 import { Play } from './play.js';
 import { Voice } from './voice.js';
+import { Sound } from './sound.js';
 
 const find = (id) => document.getElementById(id);
 const named = (name) => document.querySelector(`[data-is="${name}"]`);
@@ -18,10 +19,12 @@ const TURNS = { 1: 'One turn each', 3: 'Three turns each', 5: 'Five turns each' 
 
 const store = new Store();
 const voice = new Voice();
+const sound = new Sound();
 const stageBox = find('stage');
 const stage = new Stage(stageBox, {
   numbers: known(NUMBERS, store.numbers),
   sensing: known(SENSING, store.sensing),
+  sound,
 });
 const tuner = new Tuner(find('tune'), stage, store);
 const who = new WhoIsIn(find('who'), store);
@@ -46,7 +49,9 @@ async function openCup() {
     return false;
   }
   voice.on = store.aloud;
+  sound.on = store.sound;
   voice.wake();
+  sound.wake();
   const answer = await stage.sense.ask();
   if (answer === 'yes') return true;
   say(WHY[answer]);
@@ -127,3 +132,4 @@ named('again').addEventListener('click', startGame);
 
 pickDrink(store.drink);
 show('home');
+sound.prepare();
