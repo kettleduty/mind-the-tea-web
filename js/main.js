@@ -1,6 +1,6 @@
 // Starts everything and moves between the menus and the cup.
 
-import { NUMBERS } from './slosh.js';
+import { NUMBERS, amount } from './slosh.js';
 import { SENSING } from './sense.js';
 import { Stage } from './stage.js';
 import { Store, known } from './store.js';
@@ -92,7 +92,7 @@ function gameOver(game) {
     const name = document.createElement('span');
     const total = document.createElement('b');
     name.textContent = player.name;
-    total.textContent = `${player.total} ml`;
+    total.textContent = amount(player.total);
     row.append(name, total);
     row.classList.toggle('last', player === game.loser);
     return row;

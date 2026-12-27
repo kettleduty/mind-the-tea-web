@@ -3,9 +3,9 @@
 
 import { Game, PENALTY } from './turns.js';
 import { HOUSE_BLEND, QUICK, wording } from './dares.js';
-import { whole } from './slosh.js';
+import { whole, amount } from './slosh.js';
 import { Hold } from './hold.js';
-import { fitName } from './fit.js';
+import { fitName, keepWhole } from './fit.js';
 import { millilitres } from './voice.js';
 
 const HOLD = 0.6;       // seconds for most buttons
@@ -97,7 +97,7 @@ export class Play {
         this.show();
         break;
       case 'table':
-        this.remark(`Oi, no tables.\n+${PENALTY.table} ml`);
+        this.remark(`Oi, no tables.\n+${amount(PENALTY.table)}`);
         break;
       case 'taken': {
         const { width, height } = stage.picture;
@@ -170,7 +170,7 @@ export class Play {
     is.dare.textContent = turn.skipped ? 'Hold it flat' : this.dareWords(game.dare);
     const { handover } = game;
     is.note.hidden = !(reading && handover?.ml && handover.taker === player);
-    if (!is.note.hidden) is.note.textContent = `Lost in the pass: ${handover.ml} ml, ${handover.each} ml each.`;
+    if (!is.note.hidden) is.note.textContent = `Lost in the pass: ${amount(handover.ml)}, ${amount(handover.each)} each.`;
     is.spilled.hidden = !(step === 'dare' || (quick && step === 'pour'));
     is.spilled.classList.toggle('gone', step !== 'dare');
     is.ready.hidden = !reading;
@@ -196,12 +196,13 @@ export class Play {
       }
       is.dodge.classList.toggle('gone', !game.canDodge);
       is.isdown.hidden = true;
-      is.lost.textContent = `${player.name}, ${game.turnTotal} ml.`;
-      is.total.textContent = `Total ${player.total} ml.`;
+      is.lost.textContent = `${player.name}, ${amount(game.turnTotal)}.`;
+      is.total.textContent = `Total ${amount(player.total)}.`;
       is.still.textContent = to ? 'Still live. Spills are shared.' : 'Still live.';
       is.still.classList.toggle('gone', step === 'after');
     }
 
+    if (card) keepWhole(is.whose);
     if (faces.dare) this.squeeze(is.dareface);
     if (passing) this.squeeze(is.passface);
 
@@ -210,7 +211,7 @@ export class Play {
     if (step === 'tie') {
       const tied = game.order.map((i) => game.players[i]);
       const all = tied.length === game.players.length && tied.length > 2 ? 'Everyone' : list(tied.map((p) => p.name));
-      is.tied.textContent = `${all} tied on ${tied[0].total} ml. One more dare each. ${tied[0].name} goes first.`;
+      is.tied.textContent = `${all} tied on ${amount(tied[0].total)}. One more dare each. ${tied[0].name} goes first.`;
       is.brew.textContent = `Pour the ${drink}`;
     }
     this.fact = {};
@@ -282,7 +283,7 @@ export class Play {
     const running = step === 'dare' || (['level', 'count'].includes(step) && game.after === 'dare');
     stage.ring = running ? game.left / game.dare.seconds : -1;
     this.write(is.seconds, Math.ceil(game.left - 1e-9));
-    this.write(is.ml, `${whole(stage.lost)} ml`);
+    this.write(is.ml, amount(whole(stage.lost)));
     if (step === 'pour' && game.quick && game.time > 1.2 && is.flat.hidden) {
       is.flat.hidden = false;
       is.spirit.hidden = false;

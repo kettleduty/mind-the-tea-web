@@ -25,3 +25,10 @@ export function fitName(element, name, { width, one, two }) {
   element.style.fontSize = `${Math.floor(size)}px`;
   element.replaceChildren(...lines.flatMap((line, i) => (i ? [document.createElement('br'), line] : [line])));
 }
+
+// Makes words smaller only if the longest one would not fit on a line.
+export function keepWhole(element) {
+  element.style.fontSize = '';
+  const over = element.scrollWidth / element.clientWidth;
+  if (over > 1) element.style.fontSize = `${Math.floor(parseFloat(getComputedStyle(element).fontSize) / over)}px`;
+}

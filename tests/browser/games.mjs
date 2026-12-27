@@ -14,7 +14,7 @@ const SCREENS = [[375, 553], [402, 714], [402, 874], [320, 568], [440, 780], [82
 const NAMES = ['Dad', 'Priya', 'Two Sugars', 'Bartholomew', 'Auntie Sharon', 'Jo', 'Dad', 'WWWWWWWWWWWWWW', 'Mo', 'dad', 'Zoë', 'Christopher', 'Mary Jane Ann'];
 const CUPS = ['beaker', 'mug', 'china'];
 const PLANS = ['steady', 'steady', 'tip', 'tip', 'shove', 'table', 'away', 'drop', 'press'];
-const LOST = /^(.*), (\d+) ml\.$/;
+const LOST = /^(.*), (\d+)\sml\.$/;
 
 // What somebody watching the screen would see.
 const watch = () => {
@@ -131,7 +131,7 @@ async function playOne(number, count) {
         ended = false;
         await touch(inGame('brew'));
       } else if (now.step === 'read') {
-        const each = /, (\d+) ml each/.exec(now.shared);
+        const each = /, (\d+)\sml each/.exec(now.shared);
         if (each && handover) for (const name of handover) score[name] += Number(each[1]);
         handover = null;
         const luck = chance();

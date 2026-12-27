@@ -26,6 +26,9 @@ const RADIANS = Math.PI / 180;
 // as at least one, because nobody should see tea go over and lose nothing.
 export const whole = (ml) => (ml <= 0.05 ? 0 : Math.max(1, Math.round(ml)));
 
+// The space between them does not break, so “ml” never starts a line.
+export const amount = (ml) => `${ml}\u00a0ml`;
+
 export class Slosh {
   constructor(numbers = NUMBERS) {
     this.numbers = { ...NUMBERS, ...numbers };

@@ -1,7 +1,7 @@
 // The live cup: joins the phone's sensors, the sum and the drawing, and runs
 // them on every frame. The games and the tuning screen both play on it.
 
-import { Slosh, Pacer, whole } from './slosh.js';
+import { Slosh, Pacer, whole, amount } from './slosh.js';
 import { Sense, toPicture } from './sense.js';
 import { Picture, crossing } from './picture.js';
 import { Tea } from './tea.js';
@@ -195,7 +195,7 @@ export class Stage {
           this.putSlop(slop);
         }
         slop.shown = count;
-        slop.label.textContent = `${count} ml`;
+        slop.label.textContent = amount(count);
       }
     } else if (this.slop && now - this.slop.last > 0.4) {
       this.endSlop();

@@ -219,7 +219,7 @@ dialog form { display: flex; }
   border-radius: 20px;
   box-shadow: 0 3px 0 rgb(60 25 5 / 45%);
 }
-.whose { font-size: 28px; font-weight: 700; line-height: 1.05; overflow-wrap: anywhere; }
+.whose { min-width: 0; font-size: 28px; font-weight: 700; line-height: 1.05; }
 .seconds { display: grid; place-items: center; width: 76px; height: 76px; border-radius: 50%; background: var(--red); color: var(--cream); }
 .seconds b { font: 50px/1 var(--title); font-variant-numeric: tabular-nums; }
 .words { grid-column: 1 / -1; font: calc(26px * var(--part))/1.1 var(--title); text-wrap: balance; }
