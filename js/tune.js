@@ -1,9 +1,8 @@
 // The tuning panel: a slider for every number behind the tea, live readings, and
 // a button that copies the numbers so that they can be sent on.
 
-import { NUMBERS, CUPS } from './slosh.js';
+import { NUMBERS, whole } from './slosh.js';
 import { SENSING } from './sense.js';
-import { whole } from './stage.js';
 
 // Name, what it does, least, most, step, unit.
 const TEA = [
@@ -99,6 +98,7 @@ export class Tuner {
   }
 
   end() {
+    if (!this.open) return;
     this.open = false;
     this.stage.stop();
   }
@@ -138,7 +138,7 @@ export class Tuner {
       'Mind the Tea, my numbers',
       ...list(TEA, stage.slosh.numbers, NUMBERS),
       ...list(FEEL, stage.sense.numbers, SENSING),
-      `Now: ${CUPS.includes(this.cup) ? this.cup : 'mug'}, fullness ${stage.slosh.fullness.toFixed(2)}, lost ${whole(stage.lost)} ml. ${this.find('still').textContent}`,
+      `Now: ${this.cup}, fullness ${stage.slosh.fullness.toFixed(2)}, lost ${whole(stage.lost)} ml. ${this.find('still').textContent}`,
       document.querySelector('[data-is="version"]').textContent,
     ].join('\n');
   }

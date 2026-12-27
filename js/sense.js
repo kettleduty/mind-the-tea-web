@@ -69,8 +69,7 @@ export class Stillness {
 export class Sense {
   constructor(numbers = SENSING) {
     this.numbers = { ...SENSING, ...numbers };
-    const event = globalThis.DeviceMotionEvent;
-    this.way = new WhichWay(typeof event?.requestPermission === 'function');
+    this.way = new WhichWay('GestureEvent' in globalThis); // only Apple's browsers have it
     this.stillness = new Stillness();
     this.listeners = new Set();
     this.pull = { x: 0, y: 0, z: -1 };  // the newest reading

@@ -1,14 +1,10 @@
 // The live cup: joins the phone's sensors, the sum and the drawing, and runs
 // them on every frame. The games and the tuning screen both play on it.
 
-import { Slosh, Pacer } from './slosh.js';
+import { Slosh, Pacer, whole } from './slosh.js';
 import { Sense, toPicture } from './sense.js';
 import { Picture, crossing } from './picture.js';
 import { Tea } from './tea.js';
-
-// Whole millilitres, as people see them. Anything that visibly went over counts
-// as at least one, because nobody should see tea go over and lose nothing.
-export const whole = (ml) => (ml <= 0.05 ? 0 : Math.max(1, Math.round(ml)));
 
 const EDGE = 16; // hands grip here, so touches do not count
 
@@ -21,26 +17,32 @@ export class Stage {
     this.picture = new Picture({ calm: matchMedia('(prefers-reduced-motion: reduce)').matches });
     this.tea = new Tea(element.querySelector('canvas'));
     this.slops = element.querySelector('.slops');
+    this.edges = element.querySelector('.edges');
     this.live = false;       // only live tea can be lost
     this.ring = -1;
     this.running = false;
     this.slop = null;
     this.onFrame = () => {};
     this.onSlop = () => {};
+    this.onLayout = () => {};
     this.frame = this.frame.bind(this);
 
     this.sense.listeners.add((time, x, y, z) => this.pacer.read(time, x, y, z));
     for (const event of ['resize', 'orientationchange']) addEventListener(event, () => this.layout());
     globalThis.visualViewport?.addEventListener('resize', () => this.layout());
 
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && this.running) this.stayAwake();
+    });
+
     // Stop Safari treating a grip as a zoom, a scroll, a text selection or a
     // swipe back to the last page.
     element.addEventListener('touchstart', (e) => {
-      if (!e.target.closest('.panel')) e.preventDefault();
+      if (!e.target.closest('.panel, .tap')) e.preventDefault();
     }, { passive: false });
     element.addEventListener('contextmenu', (e) => e.preventDefault());
     element.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('button, .panel')) return;
+      if (e.target.closest('button, .panel, .sheet')) return;
       const at = this.place(e.clientX, e.clientY);
       if (!this.nearEdge(at)) this.picture.ripple(at.x, at.y, 0.7);
     });
@@ -62,10 +64,19 @@ export class Stage {
     const height = sideways ? innerWidth : innerHeight;
     this.held = held;
     this.turned = angle - held;
-    this.element.style.width = `${width}px`;
-    this.element.style.height = `${height}px`;
-    this.element.style.transform = held ? `translate(-50%, -50%) rotate(${-held}deg)` : 'translate(-50%, -50%)';
+    const { style } = this.element;
+    style.width = `${width}px`;
+    style.height = `${height}px`;
+    style.transform = held ? `translate(-50%, -50%) rotate(${-held}deg)` : 'translate(-50%, -50%)';
+    style.setProperty('--h', `${height}px`);
+    // Where the camera and the home bar are, as the cup sees them.
+    const edges = getComputedStyle(this.edges);
+    const sides = ['Top', 'Right', 'Bottom', 'Left'].map((side) => parseFloat(edges[`padding${side}`]) || 0);
+    const quarter = ((Math.round(held / 90) % 4) + 4) % 4;
+    style.setProperty('--safe-top', `${sides[(4 - quarter) % 4]}px`);
+    style.setProperty('--safe-bottom', `${sides[(6 - quarter) % 4]}px`);
     this.picture.resize(width, height);
+    this.onLayout();
   }
 
   // A touch, as points from the middle of the cup, up being up.
@@ -116,10 +127,13 @@ export class Stage {
     this.endSlop();
   }
 
-  // Put the tea to rest without filling the cup, after a pause.
+  // Put the tea to rest where the phone is now, without filling the cup. Then
+  // nothing left over from before the tea went live can spill any.
   settle() {
     this.picture.settled();
-    Object.assign(this.slosh, { sx: 0, sy: 0, vx: 0, vy: 0 });
+    const { x, y, z } = this.sense.lean;
+    const down = Math.max(Math.abs(z), this.slosh.numbers.leastPull);
+    Object.assign(this.slosh, { sx: x / down, sy: y / down, vx: 0, vy: 0 });
     this.pacer.restart();
   }
 

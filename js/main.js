@@ -1,39 +1,52 @@
-// Starts everything and moves between the menu and the cup.
+// Starts everything and moves between the menus and the cup.
 
 import { NUMBERS } from './slosh.js';
 import { SENSING } from './sense.js';
 import { Stage } from './stage.js';
 import { Store, known } from './store.js';
 import { Tuner } from './tune.js';
+import { WhoIsIn } from './who.js';
+import { Play } from './play.js';
+import { Voice } from './voice.js';
 
 const find = (id) => document.getElementById(id);
-const named = (name) => document.querySelectorAll(`[data-is="${name}"]`);
+const named = (name) => document.querySelector(`[data-is="${name}"]`);
+
+const PAGES = ['home', 'who', 'totals'];
+const CUPS = ['tune', 'play'];
+const TURNS = { 1: 'One turn each', 3: 'Three turns each', 5: 'Five turns each' };
 
 const store = new Store();
+const voice = new Voice();
 const stageBox = find('stage');
 const stage = new Stage(stageBox, {
   numbers: known(NUMBERS, store.numbers),
   sensing: known(SENSING, store.sensing),
 });
 const tuner = new Tuner(find('tune'), stage, store);
+const who = new WhoIsIn(find('who'), store);
+const play = new Play(find('play'), stage, store, voice, { over: gameOver, leave: () => show('who') });
+let mode = 'round';
 
 const say = (words) => {
-  document.querySelector('[data-is="words"]').textContent = words;
+  named('words').textContent = words;
   find('note').showModal();
 };
 
 const WHY = {
-  refused: 'Safari was told not to share movement, so the tea can’t move.\n\nClose Safari completely, open this page again and tap Allow when it asks.',
+  refused: 'The phone was told not to share movement, so the tea can’t move.\n\nOn an iPhone, close Safari completely, open this page again and tap Allow when it asks.',
   none: 'This device can’t feel tilt, so the tea won’t move. Try it on an iPhone.',
   drawing: 'This browser can’t draw the tea. Try Safari on an iPhone.',
 };
 
-// Called straight from a tap, because Safari only asks about movement then.
+// Called straight from a tap, because Safari only allows movement and speech then.
 async function openCup() {
   if (!stage.tea.works) {
     say(WHY.drawing);
     return false;
   }
+  voice.on = store.aloud;
+  voice.wake();
   const answer = await stage.sense.ask();
   if (answer === 'yes') return true;
   say(WHY[answer]);
@@ -41,24 +54,58 @@ async function openCup() {
 }
 
 function show(screen) {
-  const cup = screen === 'tune';
-  if (!cup) tuner.end();
+  const cup = CUPS.includes(screen);
+  tuner.end();
   document.documentElement.classList.toggle('playing', cup);
+  for (const page of PAGES) find(page).hidden = page !== screen;
+  for (const over of CUPS) find(over).hidden = over !== screen;
   stageBox.hidden = !cup;
-  find('home').hidden = cup;
-  find('tune').hidden = screen !== 'tune';
+  if (screen === 'who') who.open(mode);
+  if (screen === 'home') named('turns').textContent = TURNS[store.rounds];
   if (screen === 'tune') tuner.begin();
-  else scrollTo(0, 0);
+  if (!cup) scrollTo(0, 0);
+}
+
+let opening = false;
+async function startGame() {
+  if (opening) return;
+  opening = true;
+  const ready = await openCup();
+  opening = false;
+  if (!ready) return;
+  show('play');
+  play.begin({ mode, players: who.players, rounds: store.rounds });
+}
+
+function gameOver(game) {
+  store.played = true;
+  store.save();
+  named('result').textContent = `${game.loser.name} makes the ${store.drink}.`;
+  named('played').textContent = game.quick ? 'Quick Round' : `The Round, ${TURNS[game.rounds].toLowerCase()}`;
+  named('totals').replaceChildren(...game.standings.map((player) => {
+    const row = document.createElement('li');
+    const name = document.createElement('span');
+    const total = document.createElement('b');
+    name.textContent = player.name;
+    total.textContent = `${player.total} ml`;
+    row.append(name, total);
+    row.classList.toggle('last', player === game.loser);
+    return row;
+  }));
+  show('totals');
 }
 
 function pickDrink(drink) {
   store.drink = drink;
   store.save();
   stage.picture.drink = drink;
+  stageBox.dataset.drink = drink;
   const last = drink === 'coffee' ? 'the Coffee' : 'the Tea';
   document.title = `Mind ${last}`;
-  named('name').forEach((e) => e.replaceChildren('Mind', document.createElement('br'), last));
-  named('tagline').forEach((e) => { e.textContent = `Loser makes the ${drink}.`; });
+  named('name').replaceChildren('Mind', document.createElement('br'), last);
+  named('tagline').textContent = `Loser makes the ${drink}.`;
+  named('tune-name').textContent = `Tune the ${drink}`;
+  named('pour').textContent = `Pour the ${drink}`;
   document.querySelectorAll('input[name="drink"]').forEach((dot) => { dot.checked = dot.value === drink; });
 }
 
@@ -72,5 +119,11 @@ document.querySelectorAll('[data-go]').forEach((button) => {
     show(to);
   });
 });
+document.querySelectorAll('[data-mode]').forEach((button) => {
+  button.addEventListener('click', () => { mode = button.dataset.mode; show('who'); });
+});
+named('pour').addEventListener('click', startGame);
+named('again').addEventListener('click', startGame);
 
 pickDrink(store.drink);
+show('home');

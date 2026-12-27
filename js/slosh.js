@@ -22,6 +22,10 @@ export const CUPS = Object.freeze(['beaker', 'mug', 'china']);
 
 const RADIANS = Math.PI / 180;
 
+// Whole millilitres, as people see them. Anything that visibly went over counts
+// as at least one, because nobody should see tea go over and lose nothing.
+export const whole = (ml) => (ml <= 0.05 ? 0 : Math.max(1, Math.round(ml)));
+
 export class Slosh {
   constructor(numbers = NUMBERS) {
     this.numbers = { ...NUMBERS, ...numbers };

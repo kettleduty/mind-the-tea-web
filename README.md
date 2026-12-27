@@ -13,6 +13,10 @@ It is for tuning how the tea moves and for trying out the game. Everything runs 
 | `js/picture.js` | Turns the sum into what is drawn |
 | `js/tea.js` | Draws it on the graphics chip |
 | `js/stage.js` | Runs all of that on every frame |
+| `js/turns.js` | The rules: turns, passes, penalties, ties |
+| `js/dares.js`, `js/deal.js` | The dares, and how they are dealt |
+| `js/play.js` | The game on screen, with `hold.js`, `fit.js` and `voice.js` |
+| `js/who.js` | “Who’s in?” |
 | `js/tune.js` | The panel of sliders |
 | `tests/` | Checks that need no phone |
 

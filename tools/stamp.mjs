@@ -3,6 +3,7 @@
 //   node tools/stamp.mjs
 // With --check it changes nothing, and fails if a stamp is out of date.
 
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 
@@ -31,7 +32,9 @@ if (process.argv.includes('--check')) {
 } else if (now === stamp) {
   console.log(`Nothing has changed: ${page.match(/Version \d+/)[0]}`);
 } else {
-  const version = Number(page.match(/Version (\d+)/)[1]) + (now ? 1 : 0);
+  // One more than the last version that was committed, however often this runs.
+  const last = execFileSync('git', ['show', 'HEAD:index.html'], { cwd: root }).toString();
+  const version = Number(last.match(/Version (\d+)/)?.[1] ?? 0) + 1;
   const map = { imports: Object.fromEntries(modules.map((m) => [`./${m}`, `./${m}?v=${stamp}`])) };
   const next = page
     .replace(/<script type="importmap">[^]*?<\/script>\n/, '')

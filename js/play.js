@@ -1,0 +1,309 @@
+// The game on screen. The rules are in turns.js. This shows each step, says it
+// aloud, and tells the rules what the phone feels.
+
+import { Game, PENALTY } from './turns.js';
+import { HOUSE_BLEND, QUICK, wording } from './dares.js';
+import { whole } from './slosh.js';
+import { Hold } from './hold.js';
+import { fitName } from './fit.js';
+import { millilitres } from './voice.js';
+
+const HOLD = 0.6;       // seconds for most buttons
+const TAKE = 1;         // seconds for the pad, which hands the cup over
+const FLAT = 15;        // degrees that still count as put down, because tables slope
+const DOWN = 1;         // seconds it has to lie still
+const STUCK = 8;        // seconds before a button offers to do it instead
+
+const SQUEEZE = [1, 0.93, 0.86, 0.79, 0.72, 0.65, 0.58, 0.5];
+
+const list = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
+const capital = (words) => words[0].toUpperCase() + words.slice(1);
+
+export class Play {
+  constructor(root, stage, store, voice, { over, leave }) {
+    Object.assign(this, { root, stage, store, voice, over });
+    this.is = Object.fromEntries([...root.querySelectorAll('[data-is]')]
+      .filter((e) => e.dataset.is !== 'label')
+      .map((e) => [e.dataset.is, e]));
+    this.faces = [...root.querySelectorAll('[data-face]')];
+    const { is } = this;
+    const hold = (button, seconds, act) => new Hold(button, seconds, act, stage);
+    this.holds = [
+      hold(is.ready, HOLD, () => this.game.ready()),
+      hold(is.swap, HOLD, () => this.game.swap()),
+      hold(is.skip, HOLD, () => { this.game.skip(); this.show(); }),
+      hold(is.dodge, HOLD, () => { this.game.dodge(); this.show(); }),
+      hold(is.pad, TAKE, () => this.game.take(stage.lost)),
+      hold(is.isdown, HOLD, () => this.game.cupDown(stage.lost)),
+    ];
+    is.pause.addEventListener('click', () => this.game.pause());
+    is.carryon.addEventListener('click', () => { this.game.resume(); this.show(); });
+    is.endgame.addEventListener('click', () => { this.end(); leave(); });
+    is.brew.addEventListener('click', () => this.game.brew());
+
+    // A call, a locked phone or another app: freeze at once.
+    const away = () => { if (this.game) this.game.pause(); };
+    document.addEventListener('visibilitychange', () => { if (document.hidden) away(); });
+    addEventListener('pagehide', away);
+  }
+
+  begin({ mode, players, rounds }) {
+    const { stage } = this;
+    this.kept = 0;
+    this.fact = {};
+    stage.picture.drain();
+    stage.ring = -1;
+    stage.onFrame = (dt) => this.frame(dt);
+    stage.onSlop = () => {};
+    stage.sense.forget();
+    this.game = new Game({
+      mode,
+      players,
+      rounds,
+      pack: mode === 'quick' ? QUICK : HOUSE_BLEND,
+      tell: (what, detail) => this.hear(what, detail),
+    });
+    this.game.begin();
+    stage.start();
+  }
+
+  end() {
+    this.game = null;
+    this.stage.stop();
+    this.voice.stop();
+  }
+
+  // The rules say what has just happened.
+  hear(what, detail) {
+    const { stage, voice } = this;
+    const { game } = this;
+    switch (what) {
+      case 'pour':
+        stage.topUp(detail.cup, detail.seconds);
+        break;
+      case 'dare':
+        // Quick Round has no time to spare. Otherwise the pour goes first.
+        if (game.quick || game.step === 'read') voice.say(this.dareWords(detail));
+        this.show();
+        break;
+      case 'live':
+        stage.settle();
+        break;
+      case 'count':
+        stage.picture.ripple(0, 0, 0.8);
+        this.show();
+        break;
+      case 'table':
+        this.remark(`Oi, no tables.\n+${PENALTY.table} ml`);
+        break;
+      case 'taken': {
+        const { width, height } = stage.picture;
+        const pad = this.is.pad.getBoundingClientRect();
+        const at = stage.place(pad.left + pad.width / 2, pad.top + pad.height / 2);
+        if (Math.abs(at.x) < width && Math.abs(at.y) < height) stage.picture.ripple(at.x, at.y, 1);
+        break;
+      }
+      case 'pause':
+        voice.stop();
+        this.show();
+        break;
+      case 'step':
+        if (['pour', 'level', 'dare', 'down'].includes(detail)) stage.sense.forget();
+        if (detail === 'read') voice.say(this.dareWords(game.dare));
+        if (detail === 'pass') {
+          voice.say(`Pass to ${game.next.name}.${game.turnTotal ? ` ${capital(millilitres(game.turnTotal))}.` : ''}`);
+        }
+        if (detail === 'down' && game.turnTotal) voice.say(`${capital(millilitres(game.turnTotal))}.`);
+        for (const hold of this.holds) hold.reset();
+        if (detail === 'done') {
+          this.end();
+          this.over(game);
+          return;
+        }
+        this.show();
+        break;
+      default:
+    }
+  }
+
+  dareWords(dare) {
+    return wording(dare, this.store);
+  }
+
+  // Put the right things on screen. Safe to call at any time.
+  show() {
+    const { game, is, stage } = this;
+    if (!game?.player || !game.dare) return;
+    const { step, quick, turn, player, paused } = game;
+    const heading = game.after ?? step;           // what the level check leads to
+    const levelling = ['level', 'count'].includes(step);
+    const card = ['read', 'dare'].includes(step) || (levelling && heading === 'dare') || (quick && step === 'pour');
+    const passing = ['pass', 'down', 'after'].includes(step);
+    const faces = {
+      dare: card || levelling,
+      pass: passing,
+      paused: !!paused,
+      tie: step === 'tie',
+    };
+    for (const face of this.faces) face.hidden = !faces[face.dataset.face] || (!!paused && face.dataset.face !== 'paused');
+    this.root.dataset.step = step;
+    this.root.classList.toggle('quick', quick);
+
+    const reading = step === 'read';
+    is.strip.hidden = !reading;
+    is.card.hidden = !card;
+    is.flat.hidden = step !== 'level';
+    is.spirit.hidden = step !== 'level';
+    is.count.hidden = step !== 'count';
+    is.remark.hidden = true;
+    is.round.textContent = game.brewOff ? 'Brew-off' : `Round ${game.round} of ${game.rounds}`;
+    is.whose.textContent = turn.skipped ? player.name : `${player.name}, your\u00a0dare`;
+    is.dare.textContent = turn.skipped ? 'Hold it flat' : this.dareWords(game.dare);
+    const { handover } = game;
+    is.note.hidden = !(reading && handover?.ml && handover.taker === player);
+    if (!is.note.hidden) is.note.textContent = `Lost in the pass: ${handover.ml} ml, ${handover.each} ml each.`;
+    is.spilled.hidden = !(step === 'dare' || (quick && step === 'pour'));
+    is.spilled.classList.toggle('gone', step !== 'dare');
+    is.ready.hidden = !reading;
+    is.choices.hidden = !(reading || (quick && ['pour', 'dare'].includes(step)));
+    is.swap.classList.toggle('gone', turn.swapped || turn.skipped);
+    is.skip.classList.toggle('gone', turn.skipped);
+    if (step === 'count') is.count.textContent = game.count;
+
+    if (passing) {
+      const to = step === 'pass';
+      is.passto.textContent = to ? 'Pass to' : step === 'down' ? 'Put the cup down. Gently.' : 'Cup’s down.';
+      is.passto.classList.toggle('whole', !to);
+      is.next.hidden = !to;
+      is.pad.hidden = !to;
+      is.here.hidden = !to;
+      if (to) {
+        const { width, height } = stage.picture;
+        fitName(is.next, game.next.name, { width: width - 64, one: Math.min(132, height * 0.17), two: Math.min(92, height * 0.132) });
+        is.passface.style.setProperty('--name', is.next.style.fontSize);
+        is.next.style.fontSize = '';
+        is.here.textContent = `${game.next.name}, hold\u00a0here`;
+        is.pad.setAttribute('aria-label', is.here.textContent);
+      }
+      is.dodge.classList.toggle('gone', !game.canDodge);
+      is.isdown.hidden = true;
+      is.lost.textContent = `${player.name}, ${game.turnTotal} ml.`;
+      is.total.textContent = `Total ${player.total} ml.`;
+      is.still.textContent = to ? 'Still live. Spills are shared.' : 'Still live.';
+      is.still.classList.toggle('gone', step === 'after');
+    }
+
+    if (faces.dare) this.squeeze(is.dareface);
+    if (passing) this.squeeze(is.passface);
+
+    const { drink } = this.store;
+    is.why.textContent = paused === 'dropped' ? 'Let’s pick that up. Everyone all right?' : `${capital(drink)}’s on hold.`;
+    if (step === 'tie') {
+      const tied = game.order.map((i) => game.players[i]);
+      const all = tied.length === game.players.length && tied.length > 2 ? 'Everyone' : list(tied.map((p) => p.name));
+      is.tied.textContent = `${all} tied on ${tied[0].total} ml. One more dare each. ${tied[0].name} goes first.`;
+      is.brew.textContent = `Pour the ${drink}`;
+    }
+    this.fact = {};
+    this.numbers();
+    this.clear();
+  }
+
+  // On a small phone, or with long words, make things smaller until they fit.
+  squeeze(face) {
+    const room = face.clientHeight - parseFloat(getComputedStyle(face).paddingBottom);
+    for (const part of SQUEEZE) {
+      face.style.setProperty('--part', part);
+      const last = [...face.children].filter((e) => e.offsetHeight).at(-1);
+      if (!last || last.offsetTop + last.offsetHeight <= room + 1) return;
+    }
+  }
+
+  // Tell the cup which parts of the screen have words on, so that the amount
+  // that goes over is never hidden behind them.
+  clear() {
+    const { stage, is } = this;
+    const box = (e) => (e && !e.closest('[hidden]') ? e.offsetHeight : 0);
+    stage.clearTop = 60 + (box(is.card) ? is.card.offsetTop + is.card.offsetHeight - 20 : 0);
+    stage.clearBottom = 60 + (box(is.foot) ? stage.picture.height - is.foot.offsetTop - 20 : 0);
+  }
+
+  remark(words) {
+    const { is } = this;
+    is.remark.textContent = words;
+    is.remark.hidden = false;
+    this.squeeze(is.dareface);
+    clearTimeout(this.quiet);
+    this.quiet = setTimeout(() => { is.remark.hidden = true; }, 2200);
+  }
+
+  // Runs on every frame of the cup.
+  frame(dt) {
+    const { game, stage, holds } = this;
+    if (!game) return;
+    const { sense } = stage;
+    for (const hold of holds) hold.tick(dt);
+    if (this.game !== game) return;
+
+    // Tea does not count if it went over because the phone was falling.
+    if (sense.lightSince === null) this.kept = stage.lost;
+    else if (sense.dropped && !game.paused && !['tie', 'done'].includes(game.step)) {
+      stage.slosh.lost = Math.min(stage.lost, this.kept);
+      sense.forget();
+      game.pause('dropped');
+    }
+    game.tick(dt, {
+      lost: stage.lost,
+      level: sense.level,
+      tipped: sense.tilt > 2 * sense.numbers.levelWithin,
+      table: game.step === 'dare' && sense.putDown(),
+      down: game.step === 'down' && sense.tilt < FLAT && sense.putDown(DOWN),
+    });
+    if (this.game !== game) return;
+    stage.live = game.live;
+    this.numbers();
+  }
+
+  // The things that change from moment to moment.
+  numbers() {
+    const { game, stage, is } = this;
+    const { step } = game;
+    const running = step === 'dare' || (['level', 'count'].includes(step) && game.after === 'dare');
+    stage.ring = running ? game.left / game.dare.seconds : -1;
+    this.write(is.seconds, Math.ceil(game.left - 1e-9));
+    this.write(is.ml, `${whole(stage.lost)} ml`);
+    if (step === 'pour' && game.quick && game.time > 1.2 && is.flat.hidden) {
+      is.flat.hidden = false;
+      is.spirit.hidden = false;
+      this.squeeze(is.dareface);
+    }
+    if (step === 'level' || (step === 'pour' && game.quick)) this.spirit();
+    if (step === 'down' && game.time > STUCK && is.isdown.hidden) is.isdown.hidden = false;
+  }
+
+  write(element, value) {
+    const words = String(value);
+    if (this.fact[element.dataset.is] === words) return;
+    this.fact[element.dataset.is] = words;
+    element.textContent = words;
+  }
+
+  // A spirit level. The bubble floats to the high side, as a real one does.
+  spirit() {
+    const { stage, is } = this;
+    const { sense } = stage;
+    const angle = (stage.turned * Math.PI) / 180;
+    const { x, y, z } = sense.lean;
+    const flat = Math.tan((sense.numbers.levelWithin * Math.PI) / 180) * Math.max(Math.abs(z), 0.3);
+    let right = -x / flat;
+    let up = -y / flat;
+    const far = Math.hypot(right, up);
+    if (far > 2.4) { right *= 2.4 / far; up *= 2.4 / far; }
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const px = (right * cos - up * sin) * 34;
+    const py = (right * sin + up * cos) * 34;
+    is.bubble.style.transform = `translate(${px.toFixed(1)}px, ${(-py).toFixed(1)}px)`;
+    is.spirit.classList.toggle('flat', far <= 1);
+  }
+}
