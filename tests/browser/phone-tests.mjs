@@ -38,23 +38,23 @@ const reading = (name) => document.querySelector(`#tune [data-is="${name}"]`).te
 
 const tryCup = async (cup) => {
   const p = await phone();
-  await p.page.evaluate(follow);
+  await p.evaluate(follow);
   await p.touch('[data-go="tune"]');
   await p.run(100);
-  await p.page.evaluate((cup) => document.querySelector(`#tune input[value="${cup}"]`).click(), cup);
+  await p.evaluate((cup) => document.querySelector(`#tune input[value="${cup}"]`).click(), cup);
   const results = [];
   for (const [seconds, move] of Object.values(MOVES)) {
     await p.hand(() => ({ pull: [0, 0, -1] }));
-    await p.page.evaluate(() => document.querySelector('#tune [data-is="top-up"]').click());
+    await p.evaluate(() => document.querySelector('#tune [data-is="top-up"]').click());
     await p.run(3500);
-    await p.page.evaluate(() => { window.side = null; });
+    await p.evaluate(() => { window.side = null; });
     await p.hand((t, how) => {
       const noise = (n) => 0.0012 * Math.sin(t * 911 * n + n) + 0.0009 * Math.sin(t * 1733 * n);
       const [x, y, z] = new Function(`return ${how}`)()(t);
       return { pull: [x + noise(1), y + noise(2), z + noise(3)], own: [noise(1), noise(2), noise(3)], spin: 0.2 };
     }, move.toString());
     await p.run(seconds * 1000);
-    results.push([await p.page.evaluate(reading, 'lost'), await p.page.evaluate(() => window.side ?? 'neither')]);
+    results.push([await p.evaluate(reading, 'lost'), await p.evaluate(() => window.side ?? 'neither')]);
   }
   if (p.errors.length) console.log(cup, p.errors);
   await p.close();

@@ -36,7 +36,17 @@ node tests/browser/screens.mjs a-folder 402x714 round tea
 node tests/browser/phone-tests.mjs
 ```
 
-The first plays random games, keeps its own score and checks that nothing overlaps. The second takes a picture of every screen. The third acts out the tests that people do by hand: still on a table, a shove, a tip, and changing hands.
+The first plays random games and keeps its own score. The second takes a picture of every screen. Both also check that nothing overlaps, is cut off or is out of line. The third acts out the tests that people do by hand: still on a table, a shove, a tip, and changing hands.
+
+Safari does not set a page out exactly as Chromium does. On Linux, all of these can run in WebKit too, which is the engine inside Safari:
+
+```
+apt install gir1.2-webkit2-4.1 python3-gi python3-gi-cairo xvfb
+ENGINE=safari node tests/browser/games.mjs 1 12
+node tests/browser/compare.mjs 402x714 round tea
+```
+
+The last one goes through every screen in both, and lists any word, picture or button that is not in the same place. It is still not an iPhone, so look at one as well.
 
 ## Before each commit
 

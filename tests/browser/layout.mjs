@@ -10,6 +10,65 @@ export const layoutFaults = () => {
   };
   const name = (e) => `${e.className || e.tagName} "${e.textContent.trim().slice(0, 24)}"`;
 
+  // Words that stick out of the box they are in: a card, a button, a panel.
+  const drawn = (e) => {
+    const { backgroundColor, borderTopWidth } = getComputedStyle(e);
+    return !/, 0\)$|transparent/.test(backgroundColor) || parseFloat(borderTopWidth) > 0;
+  };
+  const holder = (e) => {
+    let box = e;
+    while (box && box !== document.body && !drawn(box)) box = box.parentElement;
+    return box === document.body ? null : box;
+  };
+  const words = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (words.nextNode()) {
+    const e = words.currentNode.parentElement;
+    if (!words.currentNode.data.trim() || e.closest('script, noscript, template, option, .slops') || !shown(e)) continue;
+    const box = holder(e);
+    if (!box) continue;
+    const range = document.createRange();
+    range.selectNodeContents(words.currentNode);
+    const inside = range.getBoundingClientRect();
+    const outside = box.getBoundingClientRect();
+    const scrolls = e.closest('.scroll') && !e.closest('.scroll').contains(box);
+    if (inside.left < outside.left - 0.5 || inside.right > outside.right + 0.5
+      || (!scrolls && (inside.top < outside.top - 1 || inside.bottom > outside.bottom + 1))) {
+      faults.add(`${name(e)} sticks out of its box`);
+    }
+  }
+
+  // Buttons side by side should be the same height.
+  const buttons = [...document.querySelectorAll('button')].filter(shown);
+  buttons.forEach((a, i) => {
+    const b = buttons[i + 1];
+    if (!b || a.parentElement !== b.parentElement) return;
+    const one = a.getBoundingClientRect();
+    const two = b.getBoundingClientRect();
+    if (two.left >= one.right - 1 && (Math.abs(one.top - two.top) > 1 || Math.abs(one.bottom - two.bottom) > 1)) {
+      faults.add(`${name(a)} and ${name(b)} are not level`);
+    }
+  });
+
+  // A finger, or VoiceOver, on the middle of a control has to land on it.
+  for (const e of document.querySelectorAll('button, input, select, textarea')) {
+    if (!shown(e) || e.disabled) continue;
+    const box = e.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    const hit = document.elementFromPoint(x, y);
+    if (y < 0 || y > innerHeight - 1 || e.contains(hit) || hit?.closest('label')?.contains(e)) continue;
+    // Something that stays put, such as the button at the bottom, may lie over a list.
+    const over = hit?.closest('.ready, dialog, .play, .panel') ?? (document.querySelector('dialog[open]') && hit);
+    if (over && !over.contains(e)) continue;
+    const list = e.closest('.scroll')?.getBoundingClientRect();
+    if (list && (y < list.top || y > list.bottom)) continue;
+    faults.add(`the middle of ${e.getAttribute('aria-label') ?? name(e)} is ${hit ? name(hit) : 'nothing'}`);
+  }
+
+  // The message box should leave a gap round it.
+  const note = document.querySelector('dialog[open]')?.getBoundingClientRect();
+  if (note && (note.left < 12 || note.right > innerWidth - 12)) faults.add('the message touches the side of the screen');
+
   if (stage.hidden) {
     const wide = document.documentElement.scrollWidth;
     if (wide > screen.width) faults.add(`the page is ${wide} wide on a screen of ${screen.width}`);

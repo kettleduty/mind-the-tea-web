@@ -2,7 +2,7 @@
 // scores itself from what is on the screen, and compares them with the list at
 // the end. It also looks for anything overlapping, on six sizes of screen.
 //
-//   node tests/browser/games.mjs 1 12      games 1 to 12
+//   node tests/browser/games.mjs 1 12      12 games, from number 1
 //
 // The same number always plays the same game, so a fault can be played again.
 
@@ -46,18 +46,19 @@ async function playOne(number, count) {
     width, height,
     ...pick([{}, {}, {}, { iPhone: false }, { iPhone: false, asks: true }]),
     reduce: chance() < 0.3,
+    luck: number,
     safe: height === 874 ? [62, 34] : null,
     store: {
       drink, rounds, played: chance() < 0.5, seated: chance() < 0.3,
       players: Array.from({ length: size }, () => ({ name: pick(NAMES), cup: pick(CUPS) })),
     },
   });
-  const { page, run, hand, touch } = p;
+  const { evaluate, run, hand, touch } = p;
   const faults = new Set();
   const check = (fine, fault) => { if (!fine) faults.add(fault); };
   const press = async (button, ms = 700) => { count.presses++; await touch(inGame(button), ms); };
   const jolt = (size, seconds) => hand(HANDS.jolt, [(chance() - 0.5) * size, (chance() - 0.5) * size, seconds]);
-  const goAway = (away) => page.evaluate((away) => {
+  const goAway = (away) => evaluate((away) => {
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => away });
     document.dispatchEvent(new Event('visibilitychange'));
   }, away);
@@ -70,7 +71,7 @@ async function playOne(number, count) {
     if (plan === 'table') {
       await hand(HANDS.table);
       await run(1800);
-      const { step, remark } = await page.evaluate(watch);
+      const { step, remark } = await evaluate(watch);
       check(step !== 'dare' || /Oi, no tables/.test(remark), 'did not notice the table');
       count.tables++;
       await hand(HANDS.steady);
@@ -80,13 +81,13 @@ async function playOne(number, count) {
       await hand(() => ({ pull: [0.9, 0.2, -0.3] }));
       await run(1500);
       await goAway(false);
-      const { step, paused } = await page.evaluate(watch);
+      const { step, paused } = await evaluate(watch);
       check(step !== 'dare' || paused, 'did not stop when the page was put away');
     }
     if (plan === 'drop') {
       await hand(HANDS.falling);
       await run(300);
-      const { step, all } = await page.evaluate(watch);
+      const { step, all } = await evaluate(watch);
       check(step !== 'dare' || /pick that up/.test(all), 'did not notice being dropped');
       count.drops++;
     }
@@ -98,7 +99,7 @@ async function playOne(number, count) {
     await touch(`[data-mode="${quick ? 'quick' : 'round'}"]`);
     await run(50);
     (await p.faults()).forEach((fault) => faults.add(fault));
-    const names = await page.evaluate(() => [...document.querySelectorAll('.seats .name')].map((e) => e.value));
+    const names = await evaluate(() => [...document.querySelectorAll('.seats .name')].map((e) => e.value));
     check(new Set(names.map((name) => name.toLowerCase())).size === size, `players share a name: ${names}`);
     const score = Object.fromEntries(names.map((name) => [name, 0]));
     await hand(HANDS.steady);
@@ -110,7 +111,7 @@ async function playOne(number, count) {
     let handover = null; // who gave the cup to whom, until the share of it is known
     for (let clock = 0; clock < 1500; clock += 0.2) {
       await run(200);
-      const now = await page.evaluate(watch);
+      const now = await evaluate(watch);
       if (now.step === 'menu') break;
       const where = now.step + now.paused + now.whose;
       if (where !== before) {
@@ -152,7 +153,7 @@ async function playOne(number, count) {
           await run(500);
           await hand(HANDS.steady);
         }
-        const then = await page.evaluate(watch);
+        const then = await evaluate(watch);
         if (then.step !== 'pass' || then.paused) continue;
         const [, name, ml] = LOST.exec(then.lost);
         const plain = (words) => words.replace(/\s/g, '');
@@ -177,14 +178,14 @@ async function playOne(number, count) {
 
     if ((await p.step()) !== 'menu') throw new Error(`stuck at ${await p.step()}`);
     (await p.faults()).forEach((fault) => faults.add(fault));
-    const list = await page.evaluate(() => [...document.querySelectorAll('.totals li')]
+    const list = await evaluate(() => [...document.querySelectorAll('.totals li')]
       .map((row) => [row.children[0].textContent, parseInt(row.children[1].textContent, 10)]));
     check(list.length === size, `${list.length} rows for ${size} players`);
     check(list.every(([, ml], i) => !i || ml >= list[i - 1][1]), 'the list is out of order');
     check(list.at(-1)[1] > list.at(-2)[1], 'a tie got through');
     // Quick Round never shows what was lost in a pass, so only The Round adds up.
     if (!quick) for (const [name, ml] of list) check(score[name] === ml, `${name}: the list says ${ml}, the turns add up to ${score[name]}`);
-    const result = (await page.locator('[data-is="result"]').innerText()).replace(/\s+/g, ' ');
+    const result = await evaluate(() => document.querySelector('[data-is="result"]').innerText.replace(/\s+/g, ' '));
     check(result === `${list.at(-1)[0]} makes the ${drink}.`, `the wrong ending: ${result}`);
   } catch (error) {
     faults.add(`stopped: ${error.message.split('\n')[0]}`);

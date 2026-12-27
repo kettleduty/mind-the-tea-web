@@ -1,29 +1,21 @@
 // A pretend iPhone: the real page in a real browser, with made-up hands, touches
 // that work like fingers, a clock that can be run fast, and a note of whatever
-// is said aloud. Needs Playwright and its Chromium.
+// is said aloud. It runs in Chromium, or in Safari's engine with ENGINE=safari.
 
-import { createRequire } from 'node:module';
-import { serve } from './server.mjs';
+import { ENGINES, stopEngines } from './engines.mjs';
 import { layoutFaults } from './layout.mjs';
+import { serve } from './server.mjs';
 
-const { chromium } = createRequire(import.meta.url)('playwright');
+// One website for all the phones, however many are asked for at once.
+let site = null;
 
-// One browser for all the phones, however many are asked for at once.
-let shared = null;
-const start = () => {
-  shared ??= Promise.all([
-    serve(),
-    chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }),
-  ]);
-  return shared;
-};
+const wait = (ms) => new Promise((ready) => { setTimeout(ready, ms); });
 
 export async function stop() {
-  if (!shared) return;
-  const [site, browser] = await shared;
-  shared = null;
-  await browser.close();
-  site.close();
+  const open = await site;
+  site = null;
+  open?.close();
+  await stopEngines();
 }
 
 // Runs in the page before anything else. Playwright's own clock waits about 4 ms
@@ -72,8 +64,10 @@ const fastClock = () => {
   };
 };
 
-// Also runs in the page first: the sensors, the voice, and what was saved.
-const pretend = ({ permission, sensor, iPhone, asks, store }) => {
+// Also runs in the page first: luck, the sensors, the voice, and what was saved.
+const pretend = ({ permission, sensor, iPhone, asks, store, luck }) => {
+  // The same luck deals the same dares.
+  Math.random = () => { luck = (luck * 16807) % 2147483647; return luck / 2147483647; };
   if (store && !sessionStorage.seeded) {
     localStorage.setItem('mind-the-tea', JSON.stringify(store));
     sessionStorage.seeded = 'yes';
@@ -113,53 +107,42 @@ const pretend = ({ permission, sensor, iPhone, asks, store }) => {
 };
 
 export async function phone({
+  engine = process.env.ENGINE ?? 'chrome',
   width = 402, height = 714, scale = 1,       // Safari's page on an iPhone 17 Pro
   permission = 'granted', sensor = true, iPhone = true, asks = iPhone,
   store = null, reduce = false, safe = null,  // safe: points under the camera, and over the home bar
+  luck = 1,                                   // any whole number from 1
 } = {}) {
-  const [site, browser] = await start();
-  const context = await browser.newContext({
-    viewport: { width, height }, deviceScaleFactor: scale, hasTouch: true, isMobile: true,
-    locale: 'en-GB', reducedMotion: reduce ? 'reduce' : 'no-preference',
+  site ??= serve();
+  const { evaluate, finger, picture, errors, close } = await ENGINES[engine]({
+    url: `${(await site).url}/`, width, height, scale, reduce, safe,
+    script: `(${fastClock})();\n(${pretend})(${JSON.stringify({ permission, sensor, iPhone, asks, store, luck })});`,
   });
-  const page = await context.newPage();
-  page.setDefaultTimeout(4000);
-  const errors = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  page.on('console', (line) => { if (line.type() === 'error') errors.push(line.text()); });
-  page.on('request', (request) => {
-    if (!request.url().startsWith(site.url)) errors.push(`asked for ${request.url()}`);
-  });
-  await page.addInitScript(fastClock);
-  await page.addInitScript(pretend, { permission, sensor, iPhone, asks, store });
-  const remote = await context.newCDPSession(page);
-  if (safe) {
-    const [top, bottom] = safe;
-    await remote.send('Emulation.setSafeAreaInsetsOverride', { insets: { top, topMax: top, bottom, bottomMax: bottom } });
-  }
-  await page.goto(`${site.url}/`);
-  await page.evaluate(() => { setInterval(window.feel, 1000 / 60); });
+  // The page says which drink it is for once it is ready.
+  while (!await evaluate(() => document.documentElement.dataset.drink)) await wait(20);
+  await evaluate(() => { setInterval(window.feel, 1000 / 60); });
 
-  const run = (ms) => page.evaluate((ms) => window.run(ms), ms);
-  const step = () => page.evaluate(() => (
+  const run = (ms) => evaluate((ms) => window.run(ms), ms);
+  const step = () => evaluate(() => (
     document.getElementById('stage').hidden ? 'menu' : document.getElementById('play').dataset.step));
   return {
-    page, errors, run, step,
+    evaluate, errors, run, step,
     // How the phone is held: a function of the seconds since now, and any data it
     // needs, that gives { pull, own, spin } in g and in degrees a second.
-    hand: (how, data) => page.evaluate(([how, data]) => {
+    hand: (how, data) => evaluate(([how, data]) => {
       const from = performance.now() / 1000;
       const move = new Function(`return ${how}`)();
       window.hand = (now) => move(now - from, data);
     }, [how.toString(), data]),
-    // Real touches, sent the way a finger would send them.
     touch: async (selector, ms = 0) => {
-      const box = await page.locator(selector).first().boundingBox();
-      if (!box) throw new Error(`not on screen: ${selector}`);
-      const at = { x: box.x + box.width / 2, y: box.y + box.height / 2, id: 1 };
-      await remote.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+      const at = await evaluate((selector) => {
+        const box = document.querySelector(selector)?.getBoundingClientRect();
+        return box?.width ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : null;
+      }, selector);
+      if (!at) throw new Error(`not on screen: ${selector}`);
+      await finger(at);
       if (ms) await run(ms);
-      await remote.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await finger(null);
     },
     until: async (want, limit = 60000) => {
       for (let t = 0; t < limit; t += 100) {
@@ -168,17 +151,19 @@ export async function phone({
       }
       throw new Error(`never got to ${want}, stuck at ${await step()} ${errors.join(' | ')}`);
     },
-    // Quick changes to the page's own style run on the real clock, so wait for them.
-    shot: async (file) => {
-      await page.waitForTimeout(250);
-      await page.evaluate(() => { window.drawing = true; });
-      await run(34);
-      await page.screenshot({ path: file });
-      await page.evaluate(() => { window.drawing = false; });
+    // Quick changes to the page's own style run on the real clock.
+    settled: () => wait(250),
+    shot: async (file, whole) => {
+      await wait(250);
+      await evaluate(() => { window.drawing = true; });
+      // Safari's engine shows each drawing when the next one is made.
+      for (let i = 0; i < 3; i++) { await run(17); await wait(50); }
+      await picture(file, whole);
+      await evaluate(() => { window.drawing = false; });
     },
-    faults: () => page.evaluate(layoutFaults),
-    said: () => page.evaluate(() => window.said.splice(0).filter((words) => words.trim())),
-    close: () => context.close(),
+    faults: () => evaluate(layoutFaults),
+    said: () => evaluate(() => window.said.splice(0).filter((words) => words.trim())),
+    close,
   };
 }
 
