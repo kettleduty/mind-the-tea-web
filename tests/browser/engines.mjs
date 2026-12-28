@@ -1,6 +1,6 @@
 // The two browsers that the pretend iPhone can be: Chromium, and WebKit, which is
 // the engine inside Safari. Each one opens the page with a script already run,
-// and gives back the same few things: evaluate, finger, picture, errors and close.
+// and gives back the same few things: evaluate, finger, picture, reload, errors and close.
 
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -52,6 +52,7 @@ async function chrome({ url, width, height, scale, reduce, safe, script }) {
     // Real touches, sent the way a finger would send them.
     finger: (at) => remote.send('Input.dispatchTouchEvent', { type: at ? 'touchStart' : 'touchEnd', touchPoints: at ? [{ ...at, id: 1 }] : [] }),
     picture: (file, whole = false) => page.screenshot({ path: file, fullPage: whole }),
+    reload: () => page.reload(),
     close: () => context.close(),
   };
 }
@@ -144,7 +145,8 @@ async function safari({ url, width, height, scale, reduce, safe, script }) {
     do: 'open', name, url, width, height, style: IPHONE,
     script: `(${iPhoneOnly})(${JSON.stringify({ width, height, reduce })});\n${script}`,
   });
-  if (safe) await evaluate(insets, safe);
+  const settle = () => (safe ? evaluate(insets, safe) : null);
+  await settle();
   return {
     errors,
     evaluate,
@@ -160,6 +162,7 @@ async function safari({ url, width, height, scale, reduce, safe, script }) {
       if (!at && window.under.isConnected) window.under.dispatchEvent(new MouseEvent('click', how));
     }, at),
     picture: (file, whole = false) => ask({ do: 'picture', name, file, whole }),
+    reload: async () => { await ask({ do: 'reload', name }); await settle(); },
     close: () => ask({ do: 'close', name }),
   };
 }

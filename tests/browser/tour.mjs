@@ -150,6 +150,13 @@ export async function tour(p, mode, look) {
       await look('hand');
       return;
     }
+    // The page closes, and somebody opens it again.
+    await until('read');
+    await p.reopen();
+    await hand(HANDS.steady);
+    await look('unfinished');
+    await open('[data-is="unfinished"]');
+    await look('read');
     for (let n = 0; n < length; n++) { await turn([0, 0.4, 0.3, 0.2][n]); await touch(inGame('pad'), 1100); }
     await until('between');
     await look('bars');

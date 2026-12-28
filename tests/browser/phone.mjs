@@ -115,19 +115,24 @@ export async function phone({
   luck = 1,                                   // any whole number from 1
 } = {}) {
   if (!sites.has(folder)) sites.set(folder, serve(folder));
-  const { evaluate, finger, picture, errors, close } = await ENGINES[engine]({
+  const { evaluate, finger, picture, reload, errors, close } = await ENGINES[engine]({
     url: `${(await sites.get(folder)).url}/`, width, height, scale, reduce, safe,
     script: `(${fastClock})();\n(${pretend})(${JSON.stringify({ permission, sensor, iPhone, asks, store, luck })});`,
   });
   // The page says which drink it is for once it is ready.
-  while (!await evaluate(() => document.documentElement.dataset.drink)) await wait(20);
-  await evaluate(() => { setInterval(window.feel, 1000 / 60); });
+  const ready = async () => {
+    while (!await evaluate(() => document.documentElement.dataset.drink)) await wait(20);
+    await evaluate(() => { setInterval(window.feel, 1000 / 60); });
+  };
+  await ready();
 
   const run = (ms) => evaluate((ms) => window.run(ms), ms);
   const step = () => evaluate(() => (
     document.getElementById('stage').hidden ? 'menu' : document.getElementById('play').dataset.step));
   return {
     evaluate, errors, run, step, finger,
+    // Closes the page and opens it again, with nothing but what it kept on the phone.
+    reopen: async () => { await reload(); await ready(); },
     // How the phone is held: a function of the seconds since now, and any data it
     // needs, that gives { pull, own, spin } in g and in degrees a second.
     hand: (how, data) => evaluate(([how, data]) => {

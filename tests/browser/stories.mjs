@@ -1,6 +1,6 @@
 // Short stories that random games seldom tell: tapping the receipt while it prints,
-// somebody who keeps losing, and somebody who goes home. Each says what went wrong, if
-// anything did.
+// somebody who keeps losing, somebody who goes home, and a page that closes. Each says
+// what went wrong, if anything did.
 //
 //   node tests/browser/stories.mjs            all of them
 //   node tests/browser/stories.mjs FOLDER     with a picture of each new screen too
@@ -149,6 +149,84 @@ const STORIES = {
     await touch(inGame('endgame'));
     const seats = await evaluate(() => [...document.querySelectorAll('.seats .name')].map((e) => e.value).join());
     check(seats === 'Nan,Ellie,Mo', `“Who’s in?” still has ${seats}`);
+  }],
+
+  'The page closes in the middle of Dan’s dare, and the game carries on': [FOUR, async (p, { check, look }) => {
+    const { evaluate, touch, run, until, reopen } = p;
+    const says = (name) => evaluate(words, inGame(name));
+    const offer = () => evaluate(words, '#home [data-is="unfinished"]');
+    const kept = () => evaluate(() => JSON.parse(localStorage.getItem('mind-the-tea')).game);
+    const change = (what) => evaluate((what) => {
+      const all = JSON.parse(localStorage.getItem('mind-the-tea'));
+      for (const [key, value] of Object.entries(what)) all.game[key] = value;
+      localStorage.setItem('mind-the-tea', JSON.stringify(all));
+    }, what);
+    check(await offer() === null, 'an offer before any game');
+    await touch('[data-mode="round"]');
+    await p.hand(HANDS.steady);
+    await touch('[data-is="pour"]');
+    // Nan loses some in her dare, and some more in the pass.
+    await until('read');
+    await touch(inGame('ready'), 700);
+    await until('dare');
+    await p.hand(HANDS.jolt, [0.5, 0.2, 0.4]);
+    await until('pass');
+    await p.hand(HANDS.jolt, [0.7, 0.3, 0.4]);
+    await run(900);
+    await p.hand(HANDS.steady);
+    await touch(inGame('pad'), 1100);
+    await until('read');
+    await touch(inGame('ready'), 700);
+    await until('dare');
+    await run(2000);
+    await p.hand(HANDS.jolt, [0.45, -0.3, 0.4]);
+    await run(1500);
+    const before = [await says('dare'), await says('seconds'), await says('ml')];
+    const { players } = await kept();
+    await reopen();
+    check(await offer() === 'Carry on Round 1 of 3. Dan has the cup.', `Home says ${await offer()}`);
+    for (const fault of await p.faults()) check(false, fault);
+    await look('offer');
+    await p.hand(HANDS.steady);
+    await touch('[data-is="unfinished"]');
+    await run(100);
+    check(await p.step() === 'level', `carrying on goes to ${await p.step()}`);
+    await until('dare');
+    await run(50);
+    const after = [await says('dare'), await says('seconds'), await says('ml')];
+    check(after.join() === before.join() && /^[1-9]/.test(before[2]), `it was at ${before} and is now at ${after}`);
+    check(JSON.stringify((await kept()).players) === JSON.stringify(players), 'somebody’s total has changed');
+    await look('back');
+    await until('pass');
+    check(await says('next') === 'Ellie', `the cup goes to ${await says('next')}`);
+
+    // It waits for an hour and no longer. A game from another version is left alone.
+    await reopen();
+    check(await offer() === 'Carry on Round 1 of 3. Dan has the cup.', `after the second time Home says ${await offer()}`);
+    const { at, format } = await kept();
+    await change({ at: at - 59 * 60000 });
+    await reopen();
+    check(await offer() !== null, 'no offer after 59 minutes');
+    await change({ at: at - 61 * 60000 });
+    await reopen();
+    check(await offer() === null, 'an offer after 61 minutes');
+    await change({ at, format: format + 1 });
+    await reopen();
+    check(await offer() === null, 'an offer of a game from another version');
+    await change({ format });
+    await reopen();
+    check(await offer() !== null, 'the offer did not come back');
+
+    // Ending it ends the offer.
+    await touch('[data-is="unfinished"]');
+    await until('pass');
+    await reopen();
+    await touch('[data-is="unfinished"]');
+    await p.hand(HANDS.falling);
+    await run(300);
+    await touch(inGame('endgame'));
+    await touch('#who [data-go="home"]');
+    check(await offer() === null && await kept() === null, 'the offer is still there after “End game”');
   }],
 };
 

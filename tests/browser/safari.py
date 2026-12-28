@@ -38,14 +38,23 @@ def open_page(n, name, url, width, height, script, style):
     window.add(view)
     window.show_all()
     phones[name] = window, view
+    once_loaded(n, view)
+    view.load_uri(url)
 
+
+def reload(n, name):
+    view = phones[name][1]
+    once_loaded(n, view)
+    view.reload()
+
+
+def once_loaded(n, view):
     def changed(_, event):
         if event == WebKit2.LoadEvent.FINISHED:
             view.disconnect(watching)
             answer(n, value=True)
 
     watching = view.connect('load-changed', changed)
-    view.load_uri(url)
 
 
 def script(n, name, code, given):
@@ -77,7 +86,7 @@ def close(n, name):
     answer(n, value=True)
 
 
-ORDERS = {'open': open_page, 'script': script, 'picture': picture, 'close': close}
+ORDERS = {'open': open_page, 'reload': reload, 'script': script, 'picture': picture, 'close': close}
 
 
 def order(source, condition):

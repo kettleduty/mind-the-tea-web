@@ -158,6 +158,12 @@ test('a penalty spoils a dry round, and so does half of a spill from somebody el
   }
 });
 
+test('a brew-off is not a round, so losing nothing in it is not a dry round', () => {
+  const round = [[[5]], [[5]], [[2]]];
+  const awards = new Hand({ players: 3, rounds: 3 }).play([...round, ...round, ...round, [[]], [[4]]]);
+  assert.deepEqual(awards, [['steadiest', 'Ellie', null], ['slop', 'Nan', 5]]);
+});
+
 test('in a game of one round, a dry round is not said twice, and an award for everybody is no award', () => {
   // Two at nothing are the steadiest hands already.
   assert.deepEqual(new Hand().play([[[], 0], [[], 0], [[2], 0], [[9], 0]]),

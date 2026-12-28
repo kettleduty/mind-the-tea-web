@@ -33,6 +33,7 @@ const who = new WhoIsIn(find('who'), store);
 const receipt = new Receipt(find('receipt'), sound);
 const play = new Play(find('play'), stage, store, voice, { over: gameOver, end: () => show('who'), left: (gone) => who.without(gone) });
 let mode = 'round';
+let waiting = null; // a game to carry on with
 
 const say = (words) => {
   named('words').textContent = words;
@@ -69,21 +70,34 @@ function show(screen) {
   for (const over of CUPS) find(over).hidden = over !== screen;
   stageBox.hidden = !cup;
   if (screen === 'who') who.open(mode);
-  if (screen === 'home') named('turns').textContent = turnsEach(store.rounds);
+  if (screen === 'home') {
+    named('turns').textContent = turnsEach(store.rounds);
+    waiting = play.waiting;
+    named('unfinished').hidden = !waiting;
+    if (waiting) named('where').textContent = `${whereabouts(waiting)}. ${waiting.player.name} has the cup.`;
+  }
   if (screen === 'tune') tuner.begin();
   if (!cup) scrollTo(0, 0);
 }
 
+const whereabouts = ({ quick, brewOff, round, rounds }) => (
+  brewOff ? 'Brew-off' : quick ? 'Quick Round' : `Round ${round} of ${rounds}`);
+
 let opening = false;
-async function startGame() {
+async function playing(start) {
   if (opening) return;
   opening = true;
   const ready = await openCup();
   opening = false;
   if (!ready) return;
   show('play');
-  play.begin({ mode, players: who.players, rounds: store.rounds });
+  start();
 }
+const startGame = () => playing(() => play.begin({ mode, players: who.players, rounds: store.rounds }));
+const carryOn = () => playing(() => {
+  mode = waiting.quick ? 'quick' : 'round';
+  play.carryOn(waiting);
+});
 
 function gameOver(game) {
   store.played = true;
@@ -122,6 +136,7 @@ document.querySelectorAll('[data-mode]').forEach((button) => {
 });
 named('pour').addEventListener('click', startGame);
 named('again').addEventListener('click', startGame);
+named('unfinished').addEventListener('click', carryOn);
 
 pickDrink(store.drink);
 show('home');

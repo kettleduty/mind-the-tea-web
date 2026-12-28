@@ -141,6 +141,13 @@ export class Stage {
     this.endSlop();
   }
 
+  // A cup that some has gone from already.
+  fill(cup, lost) {
+    this.slosh.cup = cup;
+    this.slosh.topUp();
+    this.slosh.lost = lost;
+  }
+
   // Put the tea to rest where the phone is now, without filling the cup. Then
   // nothing left over from before the tea went live can spill any.
   settle() {

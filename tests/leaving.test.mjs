@@ -227,6 +227,15 @@ test('a dare for three or more goes once there are only two', () => {
     leaves(live, 'Dad');
     assert.deepEqual([live.step, live.dare.id], ['read', 'house-1'], step);
   }
+  // One that was skipped stays too, and in Quick Round its ring runs on.
+  const { game: quick } = make({ mode: 'quick', players: 3, pack });
+  play(quick, at('dare', 'Nan'));
+  while (quick.dare.minPlayers === 2) quick.swap();
+  for (let i = 0; i < 60; i++) quick.tick(1 / 60);
+  quick.skip();
+  const { dare, left } = quick;
+  leaves(quick, 'Mo');
+  assert.deepEqual([quick.dare.id, quick.left], [dare.id, left]);
   // Once it has been done, it stays.
   const { game: done } = make({ players: 3, rounds: 1, pack });
   play(done, at('pass', 'Nan'));
@@ -293,17 +302,41 @@ test('a game that was put away goes on exactly as it would have', () => {
   }
 });
 
+// Everything that a game is made of, with names in place of players.
+const inside = (game) => {
+  const named = (one) => ({ ...one, player: one.player.name });
+  const pass = (one) => one && { ...one, giver: one.giver.name, taker: one.taker.name };
+  const { rounds, quick, begun, step, after, left, lost, dare, dealer } = game;
+  return {
+    rounds, quick, begun, step, after, left, lost, dare: dare.id, chance: game.chance.state,
+    used: [...dealer.used], last: dealer.last.id, people: dealer.people,
+    players: game.players.map((player) => ({ ...player })), tied: game.tied && who(game.tied),
+    turn: named(game.turn), queue: game.queue.map(named), slops: game.slops.map(named),
+    handover: pass(game.handover), handovers: game.handovers.map(pass),
+  };
+};
+
 test('a game can be put away at every step, and starts that step again', () => {
   for (const step of ['pour', 'read', 'level', 'count', 'dare', 'pass', 'between', 'hand', 'down', 'after', 'tie']) {
-    const { game } = make({ players: 3, rounds: step === 'between' ? 2 : 1 });
-    if (step === 'hand') {
-      play(game, at('dare', 'Dad'));
-      leaves(game, 'Dad');
-    } else play(game, (g) => g.step === step);
+    const { game } = make({ players: 4, rounds: 2 });
+    // Get on a bit first, so that there is something of everything to remember.
+    play(game, at('pass', 'Nan'), 4);
+    game.take(9);
+    play(game, at('pass', 'Dad'), 6);
+    game.take(7);
+    play(game, at('dare', 'Mo'));
+    if (step === 'hand') leaves(game, 'Mo');
+    if (step === 'tie') {
+      play(game, (g) => g.step === 'after');
+      game.players.forEach((player) => { player.total = 12; });
+    }
+    play(game, (g) => g.step === step, own);
     assert.equal(game.step, step);
+    assert.ok(game.slops.length && game.handovers.length);
     const log = [];
     const other = Game.load(JSON.parse(JSON.stringify(game.save())), { pack: HOUSE_BLEND, tell: (what, detail) => log.push([what, detail]) });
     assert.deepEqual([other.step, other.paused, other.live], [step, 'closed', false]);
+    assert.deepEqual(inside(other), inside(game));
     assert.deepEqual(log, [], 'nothing happens until somebody carries on');
     other.resume();
     const back = { count: 'level', dare: 'level', pass: 'level', down: 'level' }[step] ?? step;

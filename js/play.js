@@ -47,14 +47,37 @@ export class Play {
     is.brew.addEventListener('click', () => this.game.brew());
     is.moveon.addEventListener('click', () => this.game.moveOn());
 
-    // A call, a locked phone or another app: freeze at once.
-    const away = () => { if (this.game) this.game.pause(); };
+    // A call, a locked phone or another app: freeze at once. The page may never come back,
+    // so put the game away too.
+    const away = () => {
+      if (!this.game) return;
+      this.game.pause();
+      this.keep();
+    };
     document.addEventListener('visibilitychange', () => { if (document.hidden) away(); });
     addEventListener('pagehide', away);
   }
 
   begin({ mode, players, rounds }) {
+    this.open(new Game({ mode, players, rounds, ...this.table(mode) }));
+    this.game.begin();
+    this.stage.start();
+  }
+
+  // A game goes on from where it was when the page closed, with the same tea gone.
+  carryOn(game) {
     const { stage } = this;
+    this.open(game);
+    this.kept = game.lost;
+    stage.fill(game.player.cup, game.lost);
+    if (game.step === 'pour') stage.topUp(game.player.cup, game.pouring);
+    game.resume();
+    stage.start();
+  }
+
+  open(game) {
+    const { stage } = this;
+    this.game = game;
     this.kept = 0;
     this.fact = {};
     stage.picture.drain();
@@ -62,19 +85,35 @@ export class Play {
     stage.onFrame = (dt) => this.frame(dt);
     stage.onSlop = () => {};
     stage.sense.forget();
-    this.game = new Game({
-      mode,
-      players,
-      rounds,
-      pack: mode === 'quick' ? QUICK : HOUSE_BLEND,
-      tell: (what, detail) => this.hear(what, detail),
-    });
-    this.game.begin();
-    stage.start();
+  }
+
+  // What a game is played with.
+  table(mode) {
+    return { pack: mode === 'quick' ? QUICK : HOUSE_BLEND, tell: (what, detail) => this.hear(what, detail) };
+  }
+
+  // The game that was going on when the page closed, unless that was too long ago.
+  get waiting() {
+    const { game } = this.store;
+    if (!game || Date.now() - game.at > TIMES.carryOn * 1000) return null;
+    try {
+      return Game.load(game, this.table(game.mode));
+    } catch {
+      return null; // it came from an older version of this page
+    }
+  }
+
+  // Puts the game away on this phone, in case the page closes.
+  keep() {
+    this.stirred = false;
+    this.store.game = { ...this.game.save(), at: Date.now() };
+    this.store.save();
   }
 
   end() {
     this.game = null;
+    this.store.game = null;
+    this.store.save();
     this.stage.stop();
     this.stage.sound.quiet = false;
     this.stage.sound.talking = false;
@@ -85,6 +124,7 @@ export class Play {
   hear(what, detail) {
     const { stage, voice } = this;
     const { game } = this;
+    this.stirred = true;
     switch (what) {
       case 'pour':
         stage.topUp(detail.cup, detail.seconds);
@@ -343,6 +383,7 @@ export class Play {
       down: game.step === 'down' && sense.tilt < FLAT && sense.putDown(TIMES.down),
     });
     if (this.game !== game) return;
+    if (this.stirred) this.keep();
     stage.live = game.live;
     stage.sound.quiet = !!game.paused;
     stage.sound.talking = this.voice.talking;

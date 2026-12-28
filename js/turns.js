@@ -32,7 +32,7 @@ export class Game {
     this.paused = null;
     this.after = null;     // the step that a level cup leads to
     this.turn = null;
-    this.begun = 1;        // the newest round that everybody has seen the bars for
+    this.begun = null;     // the newest round to have had its first turn
     this.lost = 0;         // millilitres gone from this cup, as far as the rules have seen
     this.slop = null;      // the one going over now
     this.handover = null;  // the last pass

@@ -197,6 +197,25 @@ async function playOne(number, count) {
       await run(200);
       const now = await evaluate(watch);
       if (now.step === 'menu') break;
+      // The page closes, whatever is going on, and somebody opens it again.
+      if (chance() < 0.004) {
+        count.closed++;
+        const slops = await evaluate(() => window.slops);
+        await p.reopen();
+        (await p.faults()).forEach((fault) => faults.add(fault));
+        const [, , name] = /^Carry on (Quick Round|Brew-off|Round \d of \d)\. (.+) has the cup\.$/
+          .exec(await evaluate(() => document.querySelector('[data-is="unfinished"]').innerText.replace(/\s+/g, ' ').trim())) ?? [];
+        check(names.includes(name), `Home says that ${name} has the cup`);
+        await evaluate(noteSlops);
+        await evaluate((slops) => { window.slops = slops; }, slops);
+        await hand(HANDS.steady);
+        await touch('[data-is="unfinished"]');
+        await run(100);
+        const { step } = await evaluate(watch);
+        check(({ count: 'level', dare: 'level', pass: 'level', down: 'level' }[now.step] ?? now.step) === step, `it closed at ${now.step} and carried on at ${step}`);
+        before = '';
+        continue;
+      }
       const where = now.step + now.paused + now.whose;
       if (where !== before) {
         before = where;
@@ -358,7 +377,7 @@ async function playOne(number, count) {
   return faults.size > 0;
 }
 
-const count = { games: 0, turns: 0, presses: 0, pauses: 0, gone: 0, drops: 0, tables: 0, brewOffs: 0, bars: 0, again: 0 };
+const count = { games: 0, turns: 0, presses: 0, pauses: 0, gone: 0, closed: 0, drops: 0, tables: 0, brewOffs: 0, bars: 0, again: 0 };
 let faulty = 0;
 for (let number = first; number < first + many; number++) {
   if (await playOne(number, count)) faulty++;

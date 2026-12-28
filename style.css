@@ -80,6 +80,8 @@ h1, h2, .small, .safety, .note, .words, dialog p, .sheet p { text-wrap: balance;
 }
 .card b { display: block; font: 400 24px/1.1 var(--title); }
 .card span { color: var(--quiet); font-size: 15px; }
+.card.first { background: var(--mustard); }
+.card.first span { color: var(--ink); }
 .card:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--table-dark); }
 
 .main, .second {
