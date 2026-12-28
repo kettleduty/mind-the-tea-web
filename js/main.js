@@ -15,7 +15,8 @@ const named = (name) => document.querySelector(`[data-is="${name}"]`);
 
 const PAGES = ['home', 'who', 'totals'];
 const CUPS = ['tune', 'play'];
-const TURNS = { 1: 'One turn each', 3: 'Three turns each', 5: 'Five turns each' };
+const NUMBERS_IN_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+const turnsEach = (rounds) => `${NUMBERS_IN_WORDS[rounds]} ${rounds === 1 ? 'turn' : 'turns'} each`;
 
 const store = new Store();
 const voice = new Voice();
@@ -66,7 +67,7 @@ function show(screen) {
   for (const over of CUPS) find(over).hidden = over !== screen;
   stageBox.hidden = !cup;
   if (screen === 'who') who.open(mode);
-  if (screen === 'home') named('turns').textContent = TURNS[store.rounds];
+  if (screen === 'home') named('turns').textContent = turnsEach(store.rounds);
   if (screen === 'tune') tuner.begin();
   if (!cup) scrollTo(0, 0);
 }
@@ -86,7 +87,7 @@ function gameOver(game) {
   store.played = true;
   store.save();
   named('result').textContent = `${game.loser.name} makes the ${store.drink}.`;
-  named('played').textContent = game.quick ? 'Quick Round' : `The Round, ${TURNS[game.rounds].toLowerCase()}`;
+  named('played').textContent = game.quick ? 'Quick Round' : `The Round, ${turnsEach(game.rounds).toLowerCase()}`;
   named('totals').replaceChildren(...game.standings.map((player) => {
     const row = document.createElement('li');
     const name = document.createElement('span');

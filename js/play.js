@@ -1,18 +1,13 @@
 // The game on screen. The rules are in turns.js. This shows each step, says it
 // aloud, and tells the rules what the phone feels.
 
-import { Game, PENALTY } from './turns.js';
+import { FLAT, PENALTY, TIMES, TIPPED } from './rules.js';
+import { Game } from './turns.js';
 import { HOUSE_BLEND, QUICK, wording } from './dares.js';
 import { whole, amount } from './slosh.js';
 import { Hold } from './hold.js';
 import { fitName, keepWhole } from './fit.js';
 import { millilitres } from './voice.js';
-
-const HOLD = 0.6;       // seconds for most buttons
-const TAKE = 1;         // seconds for the pad, which hands the cup over
-const FLAT = 15;        // degrees that still count as put down, because tables slope
-const DOWN = 1;         // seconds it has to lie still
-const STUCK = 8;        // seconds before a button offers to do it instead
 
 const SQUEEZE = [1, 0.93, 0.86, 0.79, 0.72, 0.65, 0.58, 0.5];
 
@@ -27,15 +22,17 @@ export class Play {
       .map((e) => [e.dataset.is, e]));
     this.faces = [...root.querySelectorAll('[data-face]')];
     const { is } = this;
-    const hold = (button, seconds, act) => new Hold(button, seconds, act, stage);
+    const hold = (button, act, seconds = TIMES.hold) => new Hold(button, seconds, act, stage);
     this.holds = [
-      hold(is.ready, HOLD, () => this.game.ready()),
-      hold(is.swap, HOLD, () => this.game.swap()),
-      hold(is.skip, HOLD, () => { this.game.skip(); this.show(); }),
-      hold(is.dodge, HOLD, () => { this.game.dodge(); this.show(); }),
-      hold(is.pad, TAKE, () => this.game.take(stage.lost)),
-      hold(is.isdown, HOLD, () => this.game.cupDown(stage.lost)),
+      hold(is.ready, () => this.game.ready()),
+      hold(is.swap, () => this.game.swap()),
+      hold(is.skip, () => { this.game.skip(); this.show(); }),
+      hold(is.dodge, () => { this.game.dodge(); this.show(); }),
+      hold(is.pad, () => this.game.take(stage.lost), TIMES.take),
+      hold(is.isdown, () => this.game.cupDown(stage.lost)),
     ];
+    is.skip.querySelector('[data-is="label"]').textContent += `, +${amount(PENALTY.skip)}`;
+    is.dodge.querySelector('[data-is="label"]').textContent += `, +${amount(PENALTY.dodge)}`;
     is.pause.addEventListener('click', () => this.game.pause());
     is.carryon.addEventListener('click', () => { stage.sound.wake(); this.game.resume(); this.show(); });
     is.endgame.addEventListener('click', () => { this.end(); leave(); });
@@ -265,9 +262,9 @@ export class Play {
     game.tick(dt, {
       lost: stage.lost,
       level: sense.level,
-      tipped: sense.tilt > 2 * sense.numbers.levelWithin,
+      tipped: sense.tilt > TIPPED * sense.numbers.levelWithin,
       table: game.step === 'dare' && sense.putDown(),
-      down: game.step === 'down' && sense.tilt < FLAT && sense.putDown(DOWN),
+      down: game.step === 'down' && sense.tilt < FLAT && sense.putDown(TIMES.down),
     });
     if (this.game !== game) return;
     stage.live = game.live;
@@ -281,7 +278,7 @@ export class Play {
     const { game, stage, is } = this;
     const { step } = game;
     const running = step === 'dare' || (['level', 'count'].includes(step) && game.after === 'dare');
-    stage.ring = running ? game.left / game.dare.seconds : -1;
+    stage.ring = running ? game.left / game.whole : -1;
     this.write(is.seconds, Math.ceil(game.left - 1e-9));
     this.write(is.ml, amount(whole(stage.lost)));
     if (step === 'pour' && game.quick && game.time > 1.2 && is.flat.hidden) {
@@ -290,7 +287,7 @@ export class Play {
       this.squeeze(is.dareface);
     }
     if (step === 'level' || (step === 'pour' && game.quick)) this.spirit();
-    if (step === 'down' && game.time > STUCK && is.isdown.hidden) {
+    if (step === 'down' && game.time > TIMES.stuck && is.isdown.hidden) {
       is.isdown.hidden = false;
       this.squeeze(is.passface);
     }

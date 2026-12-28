@@ -1,5 +1,7 @@
 // Deals the dares, and holds the game's one source of chance.
 
+import { LEVELS } from './rules.js';
+
 // Chance that can be played back: the same seed gives the same game.
 export function dice(seed = (Math.random() * 2 ** 32) >>> 0) {
   let a = seed >>> 0;
@@ -12,13 +14,11 @@ export function dice(seed = (Math.random() * 2 ** 32) >>> 0) {
   };
 }
 
-// The first round is easy and medium, the last is medium and hard. A game of
-// one round is both at once, so it uses all three.
+// How hard the dares in a round may be.
 export function levelsFor(round, rounds) {
-  if (rounds === 1) return ['easy', 'medium', 'hard'];
-  if (round === 1) return ['easy', 'medium'];
-  if (round === rounds) return ['medium', 'hard'];
-  return ['easy', 'medium', 'hard'];
+  if (rounds === 1) return LEVELS.only;
+  if (round === 1) return LEVELS.first;
+  return round === rounds ? LEVELS.last : LEVELS.middle;
 }
 
 export class Dealer {
@@ -50,8 +50,8 @@ export class Dealer {
 
   // For a brew-off, which is always hard. With only a few hard dares in the
   // pack, one may come back rather than give somebody an easier time.
-  dealHard() {
-    const hard = this.pack.filter((dare) => dare.level === 'hard');
+  dealForBrewOff() {
+    const hard = this.pack.filter((dare) => LEVELS.brewOff.includes(dare.level));
     if (!hard.length) return this.deal();
     const fresh = hard.filter((dare) => !this.used.has(dare.id));
     const others = hard.filter((dare) => dare !== this.last);

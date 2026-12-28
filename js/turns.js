@@ -1,25 +1,18 @@
 // The rules of play. There is no screen and no sensor in here, so a whole game
-// can be played by a test.
+// can be played by a test. Every number is in rules.js.
 //
 // A turn goes: pour, read, level, count, dare, pass. The tea is live in the dare
 // and the pass. Taking hold of the cup ends one turn and starts the next. After
 // the very last dare comes "down" (still live) and then "after" (not live).
 
+import { COUNT_FROM, PENALTY, ROUNDS, TIMES } from './rules.js';
 import { whole } from './slosh.js';
 import { Dealer, dice, levelsFor } from './deal.js';
-
-export const TIMES = Object.freeze({
-  pour: 1.5,       // seconds for a top-up
-  quickPour: 1,    // the same in Quick Round, with the level check inside it
-  count: 0.8,      // each of 3, 2, 1
-  after: 3,        // time to say "Didn't do it" once the last cup is down
-});
-export const PENALTY = Object.freeze({ skip: 10, table: 10, dodge: 20 });
 
 const LIVE = ['dare', 'pass', 'down'];
 
 export class Game {
-  constructor({ mode, players, rounds = 3, pack, chance = dice(), tell = () => {} }) {
+  constructor({ mode, players, rounds = ROUNDS.usual, pack, chance = dice(), tell = () => {} }) {
     this.quick = mode === 'quick';
     this.rounds = this.quick ? 1 : rounds;
     this.players = players.map(({ name, cup }) => ({ name, cup, total: 0, lastHard: false }));
@@ -57,6 +50,11 @@ export class Game {
     return !this.paused && LIVE.includes(this.step);
   }
 
+  // Seconds for a top-up.
+  get pouring() {
+    return this.quick ? TIMES.quickPour : TIMES.pour;
+  }
+
   // What this turn has cost the player so far, penalties and all.
   get turnTotal() {
     return this.turn.ml + this.turn.extra;
@@ -72,7 +70,7 @@ export class Game {
     this.turn = { ml: 0, extra: 0, swapped: false, skipped: false, dodged: false, table: false };
     this.step = 'pour';
     this.time = 0;
-    this.tell('pour', { cup: this.player.cup, seconds: this.quick ? TIMES.quickPour : TIMES.pour });
+    this.tell('pour', { cup: this.player.cup, seconds: this.pouring });
     this.tell('step', 'pour');
     this.dealDare();
   }
@@ -80,14 +78,15 @@ export class Game {
   dealDare() {
     const { player } = this;
     if (this.quick) this.dare = this.dealer.deal();
-    else if (this.brewOff) this.dare = this.dealer.dealHard();
+    else if (this.brewOff) this.dare = this.dealer.dealForBrewOff();
     else {
       this.dare = this.dealer.deal({
         levels: levelsFor(this.round, this.rounds),
         noHard: player.lastHard,
       });
     }
-    this.left = this.dare.seconds;
+    this.whole = this.quick ? TIMES.quickDare : this.dare.seconds;
+    this.left = this.whole;
     this.tell('dare', this.dare);
   }
 
@@ -105,7 +104,7 @@ export class Game {
     const { lost = 0, level = false, tipped = false, table = false, down = false } = feel;
     switch (this.step) {
       case 'pour':
-        if (this.time < (this.quick ? TIMES.quickPour : TIMES.pour)) break;
+        if (this.time < this.pouring) break;
         if (!this.quick) this.go('read');
         else if (level) this.goLive('dare');
         break;
@@ -113,9 +112,9 @@ export class Game {
         if (!level) break;
         if (this.quick) this.goLive(this.after);
         else {
-          this.count = 3;
+          this.count = COUNT_FROM;
           this.go('count');
-          this.tell('count', 3);
+          this.tell('count', COUNT_FROM);
         }
         break;
       case 'count': {
@@ -124,7 +123,7 @@ export class Game {
           this.go('level');
           break;
         }
-        const n = 3 - Math.floor(this.time / TIMES.count + 1e-9);
+        const n = COUNT_FROM - Math.floor(this.time / TIMES.count + 1e-9);
         if (n < 1) this.goLive(this.after);
         else if (n !== this.count) {
           this.count = n;
@@ -168,14 +167,14 @@ export class Game {
     return this.quick ? ['pour', 'dare'].includes(this.step) : this.step === 'read';
   }
 
-  // One free swap a turn. In Quick Round the five seconds start again.
+  // One free swap a turn. In Quick Round the ring starts again.
   swap() {
     if (!this.canChange || this.turn.swapped) return;
     this.turn.swapped = true;
     this.dealDare();
   }
 
-  // Refusing costs 10 ml and never gets rid of the cup any sooner. In The Round
+  // Refusing has a price, and never gets rid of the cup any sooner. In The Round
   // the player goes straight to the pass.
   skip() {
     if (!this.canChange) return;

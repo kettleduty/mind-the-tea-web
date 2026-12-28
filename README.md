@@ -13,7 +13,8 @@ It is for tuning how the tea moves and for trying out the game. Everything runs 
 | `js/picture.js` | Turns the sum into what is drawn |
 | `js/tea.js`, `js/sharp.js` | Draws it on the graphics chip, as sharply as the phone can manage |
 | `js/stage.js` | Runs all of that on every frame |
-| `js/turns.js` | The rules: turns, passes, penalties, ties |
+| `js/rules.js` | Every number in the rules: times, penalties, how hard each round is |
+| `js/turns.js` | The rules themselves: turns, passes, penalties, ties |
 | `js/dares.js`, `js/deal.js` | The dares, and how they are dealt |
 | `js/play.js` | The game on screen, with `hold.js`, `fit.js` and `voice.js` |
 | `js/sound.js`, `js/samples.js` | Plays the sounds, all of them worked out from scratch |

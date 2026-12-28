@@ -15,8 +15,8 @@
 <link rel="apple-touch-icon" href="icons/180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/192.png">
 <link rel="preload" href="fonts/Caprasimo.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=1b2e6458">
-<script type="importmap">{"imports":{"./js/dares.js":"./js/dares.js?v=1b2e6458","./js/deal.js":"./js/deal.js?v=1b2e6458","./js/fit.js":"./js/fit.js?v=1b2e6458","./js/hold.js":"./js/hold.js?v=1b2e6458","./js/main.js":"./js/main.js?v=1b2e6458","./js/picture.js":"./js/picture.js?v=1b2e6458","./js/play.js":"./js/play.js?v=1b2e6458","./js/samples.js":"./js/samples.js?v=1b2e6458","./js/sense.js":"./js/sense.js?v=1b2e6458","./js/sharp.js":"./js/sharp.js?v=1b2e6458","./js/slosh.js":"./js/slosh.js?v=1b2e6458","./js/sound.js":"./js/sound.js?v=1b2e6458","./js/stage.js":"./js/stage.js?v=1b2e6458","./js/store.js":"./js/store.js?v=1b2e6458","./js/tea.js":"./js/tea.js?v=1b2e6458","./js/tune.js":"./js/tune.js?v=1b2e6458","./js/turns.js":"./js/turns.js?v=1b2e6458","./js/voice.js":"./js/voice.js?v=1b2e6458","./js/who.js":"./js/who.js?v=1b2e6458"}}</script>
+<link rel="stylesheet" href="style.css?v=a0b0713b">
+<script type="importmap">{"imports":{"./js/dares.js":"./js/dares.js?v=a0b0713b","./js/deal.js":"./js/deal.js?v=a0b0713b","./js/fit.js":"./js/fit.js?v=a0b0713b","./js/hold.js":"./js/hold.js?v=a0b0713b","./js/main.js":"./js/main.js?v=a0b0713b","./js/picture.js":"./js/picture.js?v=a0b0713b","./js/play.js":"./js/play.js?v=a0b0713b","./js/rules.js":"./js/rules.js?v=a0b0713b","./js/samples.js":"./js/samples.js?v=a0b0713b","./js/sense.js":"./js/sense.js?v=a0b0713b","./js/sharp.js":"./js/sharp.js?v=a0b0713b","./js/slosh.js":"./js/slosh.js?v=a0b0713b","./js/sound.js":"./js/sound.js?v=a0b0713b","./js/stage.js":"./js/stage.js?v=a0b0713b","./js/store.js":"./js/store.js?v=a0b0713b","./js/tea.js":"./js/tea.js?v=a0b0713b","./js/tune.js":"./js/tune.js?v=a0b0713b","./js/turns.js":"./js/turns.js?v=a0b0713b","./js/voice.js":"./js/voice.js?v=a0b0713b","./js/who.js":"./js/who.js?v=a0b0713b"}}</script>
 </head>
 <body>
 
@@ -34,7 +34,7 @@
     <label><input type="radio" name="drink" value="coffee"><span>Coffee</span></label>
   </div>
   <p class="small">Lock the picture upright first: swipe down from the top right of the phone and tap the padlock with an arrow round it.</p>
-  <p class="small" data-is="version">Version 20</p>
+  <p class="small" data-is="version">Version 21</p>
 </main>
 
 <main id="who" class="page" hidden>
@@ -46,9 +46,6 @@
   <button type="button" class="add" data-is="add">Add a player</button>
   <div class="either" role="radiogroup" aria-labelledby="rounds-words" data-is="rounds">
     <b id="rounds-words">Rounds</b>
-    <label><input type="radio" name="rounds" value="1"><span>1</span></label>
-    <label><input type="radio" name="rounds" value="3"><span>3</span></label>
-    <label><input type="radio" name="rounds" value="5"><span>5</span></label>
   </div>
   <label class="switch"><input type="checkbox" data-is="aloud"><span>Read dares aloud</span></label>
   <label class="switch"><input type="checkbox" data-is="sound"><span>Sounds</span></label>
@@ -130,7 +127,7 @@
         <button type="button" class="hold go" data-is="ready"><span data-is="label">Ready</span></button>
         <div class="pair" data-is="choices">
           <button type="button" class="hold" data-is="swap"><span data-is="label">Different dare</span></button>
-          <button type="button" class="hold" data-is="skip"><span data-is="label">Skip, +10&nbsp;ml</span></button>
+          <button type="button" class="hold" data-is="skip"><span data-is="label">Skip</span></button>
         </div>
         <p class="spilled" data-is="spilled">Spilled so far: <b data-is="ml"></b></p>
       </div>
@@ -152,7 +149,7 @@
       </button>
       <p class="here" data-is="here"></p>
       <button type="button" class="hold pill" data-is="isdown"><span data-is="label">It’s down</span></button>
-      <button type="button" class="hold pill" data-is="dodge"><span data-is="label">Didn’t do it, +20&nbsp;ml</span></button>
+      <button type="button" class="hold pill" data-is="dodge"><span data-is="label">Didn’t do it</span></button>
       <p class="loss"><span data-is="lost"></span> <span data-is="total"></span></p>
       <p class="still" data-is="still"></p>
     </div>
@@ -213,6 +210,6 @@
 </dialog>
 
 <noscript><p class="page">This page needs JavaScript, because the tea is worked out on your phone.</p></noscript>
-<script type="module" src="js/main.js?v=1b2e6458"></script>
+<script type="module" src="js/main.js?v=a0b0713b"></script>
 </body>
 </html>

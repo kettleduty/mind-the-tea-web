@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FEWEST, MOST, NAMES, numbered, spareName, tidy } from '../js/who.js';
+import { GROUP } from '../js/rules.js';
+import { NAMES, numbered, spareName, tidy } from '../js/who.js';
 
 test('nobody has to type a thing', () => {
   const players = tidy(null);
@@ -16,8 +17,8 @@ test('players who share a name can be told apart', () => {
 test('a new player gets a name that nobody has', () => {
   assert.equal(spareName(['milk', 'Two Sugars']), 'Biscuit');
   const names = [];
-  for (let i = 0; i < MOST; i++) names.push(spareName(names));
-  assert.equal(new Set(names).size, MOST);
+  for (let i = 0; i < GROUP.most; i++) names.push(spareName(names));
+  assert.equal(new Set(names).size, GROUP.most);
 });
 
 test('whatever was saved, there is always a line-up that can be played', () => {
@@ -25,7 +26,7 @@ test('whatever was saved, there is always a line-up that can be played', () => {
     Array.from({ length: 30 }, () => ({ name: 'A name that goes on for far too long', cup: 'china' }))];
   for (const saved of rubbish) {
     const players = tidy(saved);
-    assert.ok(players.length >= FEWEST && players.length <= MOST);
+    assert.ok(players.length >= GROUP.fewest && players.length <= GROUP.most);
     assert.equal(new Set(players.map((p) => p.name.toLowerCase())).size, players.length);
     for (const { name, cup } of players) {
       assert.ok(name.trim() && name.length < 24);

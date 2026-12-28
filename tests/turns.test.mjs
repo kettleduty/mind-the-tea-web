@@ -1,7 +1,8 @@
 // Whole games, played by the tests.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, TIMES, PENALTY } from '../js/turns.js';
+import { PENALTY, TIMES } from '../js/rules.js';
+import { Game } from '../js/turns.js';
 import { Dealer, dice, levelsFor } from '../js/deal.js';
 import { HOUSE_BLEND, QUICK, wording } from '../js/dares.js';
 import { CUPS, whole } from '../js/slosh.js';
@@ -99,7 +100,8 @@ test('Quick Round has no Ready and no 3, 2, 1, and each dare lasts five seconds'
   play(game, { spill: (t) => [t * 2, 0] });
   const steps = log.filter(([what]) => what === 'step').map(([, step]) => step);
   assert.deepEqual(steps, ['pour', 'dare', 'pass', 'pour', 'dare', 'pass', 'pour', 'dare', 'down', 'after', 'done']);
-  assert.ok(QUICK.every((d) => d.seconds === 5));
+  assert.ok(QUICK.every((d) => d.seconds === undefined));
+  assert.equal(TIMES.quickDare, 5);
 });
 
 test('Quick Round for five people takes about a minute', () => {
@@ -343,8 +345,8 @@ test('every dare is complete, short enough, different, and never names the drink
       assert.doesNotMatch(text, /\b(tea|coffee)\b/i);
       assert.doesNotMatch(text, banned);
     }
-    assert.ok(dare.seconds >= 5 && dare.seconds <= 20);
   }
+  assert.ok(HOUSE_BLEND.every((d) => d.seconds >= 10 && d.seconds <= 20));
   assert.equal(HOUSE_BLEND.length, 24);
   assert.equal(QUICK.length, 24);
   assert.ok(HOUSE_BLEND.every((d) => ['easy', 'medium', 'hard'].includes(d.level)));

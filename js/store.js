@@ -1,5 +1,7 @@
 // Remembers choices on this phone. Nothing is sent anywhere.
 
+import { ROUNDS } from './rules.js';
+
 const KEY = 'mind-the-tea';
 
 // Only the numbers the game knows, and only if they are numbers.
@@ -17,7 +19,7 @@ export class Store {
       saved = {};
     }
     this.drink = saved.drink === 'coffee' ? 'coffee' : 'tea';
-    this.rounds = [1, 3, 5].includes(saved.rounds) ? saved.rounds : 3;
+    this.rounds = ROUNDS.choices.includes(saved.rounds) ? saved.rounds : ROUNDS.usual;
     this.aloud = saved.aloud ?? true;
     this.sound = saved.sound ?? true;
     this.seated = saved.seated ?? false;

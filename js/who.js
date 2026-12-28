@@ -1,6 +1,7 @@
 // "Who's in?" Names in the order people are sitting, a cup for each, and the
 // settings. Nobody has to type anything, and it is all remembered on this phone.
 
+import { GROUP, ROUNDS } from './rules.js';
 import { CUPS } from './slosh.js';
 import { fitBox } from './fit.js';
 
@@ -12,8 +13,6 @@ export const CUP_WORDS = Object.freeze({
   mug: ['Mug', 'medium'],
   china: ['China cup', 'hard'],
 });
-export const FEWEST = 2;
-export const MOST = 10;
 const LONGEST = 14; // letters in a name
 
 // If two players share a name, the second one gets a number.
@@ -36,9 +35,9 @@ export function spareName(names) {
 export function tidy(saved) {
   const players = (Array.isArray(saved) ? saved : [])
     .filter((p) => typeof p?.name === 'string' && p.name.trim())
-    .slice(0, MOST)
+    .slice(0, GROUP.most)
     .map((p) => ({ name: p.name.trim().slice(0, LONGEST + 3), cup: CUPS.includes(p.cup) ? p.cup : 'mug' }));
-  const wanted = players.length ? FEWEST : 4;
+  const wanted = players.length ? GROUP.fewest : GROUP.usual;
   while (players.length < wanted) {
     players.push({ name: spareName(players.map((p) => p.name)), cup: 'mug' });
   }
@@ -57,10 +56,14 @@ export class WhoIsIn {
       this.save();
       this.draw();
     });
-    root.querySelectorAll('input[name="rounds"]').forEach((dot) => {
-      dot.checked = Number(dot.value) === store.rounds;
-      dot.addEventListener('change', () => { store.rounds = Number(dot.value); store.save(); });
-    });
+    this.find('rounds').append(...ROUNDS.choices.map((rounds) => {
+      const choice = document.createElement('label');
+      const dot = Object.assign(document.createElement('input'), { type: 'radio', name: 'rounds', value: rounds });
+      dot.checked = rounds === store.rounds;
+      dot.addEventListener('change', () => { store.rounds = rounds; store.save(); });
+      choice.append(dot, Object.assign(document.createElement('span'), { textContent: rounds }));
+      return choice;
+    }));
     for (const name of ['aloud', 'sound', 'seated']) {
       const box = this.find(name);
       box.checked = store[name];
@@ -86,7 +89,7 @@ export class WhoIsIn {
   // A row for each player, made again when somebody joins, leaves or moves.
   draw() {
     this.find('seats').replaceChildren(...this.players.map((player, i) => this.seat(i)));
-    this.find('add').hidden = this.players.length >= MOST;
+    this.find('add').hidden = this.players.length >= GROUP.most;
     this.write();
   }
 
@@ -138,7 +141,7 @@ export class WhoIsIn {
       this.save();
       this.draw();
     });
-    out.disabled = this.players.length <= FEWEST;
+    out.disabled = this.players.length <= GROUP.fewest;
     out.addEventListener('click', () => { this.players.splice(i, 1); this.save(); this.draw(); });
     return seat;
   }
