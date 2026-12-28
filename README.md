@@ -16,6 +16,7 @@ It is for tuning how the tea moves and for trying out the game. Everything runs 
 | `js/rules.js` | Every number in the rules: times, penalties, how hard each round is |
 | `js/turns.js` | The rules themselves: turns, passes, penalties, ties |
 | `js/dares.js`, `js/deal.js` | The dares, and how they are dealt |
+| `js/awards.js`, `js/receipt.js` | Who earned an award, and the receipt that they are printed on |
 | `js/play.js` | The game on screen, with `hold.js`, `fit.js` and `voice.js` |
 | `js/sound.js`, `js/samples.js` | Plays the sounds, all of them worked out from scratch |
 | `js/who.js` | “Who’s in?” |

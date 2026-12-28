@@ -23,7 +23,7 @@ export const layoutFaults = () => {
   const words = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (words.nextNode()) {
     const e = words.currentNode.parentElement;
-    if (!words.currentNode.data.trim() || e.closest('script, noscript, template, option, .slops') || !shown(e)) continue;
+    if (!words.currentNode.data.trim() || e.closest('script, noscript, template, option, .slops, [data-at="printing"]') || !shown(e)) continue;
     const box = holder(e);
     if (!box) continue;
     const range = document.createRange();

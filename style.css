@@ -161,17 +161,54 @@ h1, h2, .small, .safety, .note, .words, dialog p, .sheet p { text-wrap: balance;
 /* A shelf that the names slide under. Without the line along its top they look chopped off. */
 .ready { position: sticky; bottom: 0; display: grid; gap: 8px; margin: 0 -26px -28px; padding: 12px 26px calc(20px + env(safe-area-inset-bottom)); text-align: center; background: var(--table); box-shadow: 0 -3px 0 var(--table-dark); }
 
-/* The list at the end */
+/* The receipt */
 
-.together { white-space: nowrap; }
-/* “makes the coffee.” stays on one line, whatever the width. */
-.page .result { font-size: clamp(28px, (100vw - 52px) / 8.9, 42px); overflow-wrap: anywhere; }
-.totals { list-style: none; margin: 0; padding: 6px 18px; border-radius: 20px; background: var(--card); color: var(--ink); box-shadow: 0 3px 0 var(--table-dark); }
-.totals li { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; font-size: 20px; }
-.totals li + li { border-top: 1px solid #dfd8c6; }
-.totals b { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.totals .last { font-weight: 700; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#receipt { --part: 1; --gap: calc((min(100vw, 402px) - 320px) * 0.122); --edge: calc(16px + var(--gap) * 0.8); --line: calc(min(100vw, 460px) - 52px - 2 * var(--gap) - 2 * var(--edge)); gap: 0; overflow: hidden; padding-top: calc(18px + env(safe-area-inset-top)); padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+.paper { position: relative; margin: 0 var(--gap); color: var(--ink); font-family: ui-monospace, Menlo, monospace; }
+/* The torn edges: a row of teeth, and under the last one a short shadow. */
+.paper::before, .paper::after { content: ""; display: block; height: 9px; background: round center top / 15px 9px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 15 9' preserveAspectRatio='none'%3E%3Cpath fill='%23fffdf6' d='M0 9.5V9L7.5 0 15 9v.5z'/%3E%3C/svg%3E"); }
+.paper::after { height: 12px; background-size: 15px 12px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 15 12' preserveAspectRatio='none'%3E%3Cpath fill='%231b6154' d='M0 0v3l7.5 9L15 3V0z'/%3E%3Cpath fill='%23fffdf6' d='M0-.5V0l7.5 9L15 0v-.5z'/%3E%3C/svg%3E"); }
+.roll { position: relative; padding: calc(12px * var(--part)) var(--edge) calc(6px * var(--part)); background: var(--card); text-align: center; }
+.roll p, .roll ol, .roll dl, .roll dd { margin: 0; padding: 0; }
+.shop { font: calc(33px * var(--part))/1.15 var(--title); }
+/* A letter is 0.62 as wide as it is high. An award is 30 letters at most, and a name with its total 23. */
+.played, .awards { font-size: clamp(14px, var(--line) / 18.6, 15px); line-height: 22px; }
+.played, .young { color: var(--quiet); }
+.totals, .awards { text-align: left; }
+.totals { list-style: none; font-size: max(16px, min(var(--line) / 14.3, 20px) * var(--part)); line-height: 1.5; }
+.roll .line:not(p, .space) { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 1ch; }
+.totals .line { flex-wrap: nowrap; }
 .totals span { min-width: 0; overflow-wrap: anywhere; }
+.totals b { flex: none; font-weight: inherit; }
+.loser { font-weight: 700; }
+.awards dd { margin-left: auto; text-align: right; }
+.awards span, .awards b { display: inline-block; font-weight: inherit; }
+/* A dashed line above each part. */
+.roll .totals, .roll .awards, .space { padding-top: calc(11px * var(--part)); margin-top: calc(9px * var(--part)); background: repeat-x left top / 11px 2px linear-gradient(90deg, #7f918c 7px, transparent 0); }
+.space { padding: calc(16px + 9px * var(--part)) 0 calc(16px + 12px * var(--part)); }
+.stamp { position: relative; width: 92%; margin: 0 auto; padding: calc(13px * var(--part)) 8px calc(12px * var(--part)); border: 6px solid; border-radius: 18px; color: var(--red); font: calc(33px * var(--part))/1.05 var(--title); transform: rotate(-7deg); }
+.stamp b, .stamp strong { display: block; font-weight: 400; }
+.stamp::after { content: ""; position: absolute; inset: -6px; background: center / 100% 100% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 130' preserveAspectRatio='none' fill='none' stroke='%23fffdf6' stroke-linecap='round'%3E%3Cpath stroke-width='3.4' d='M118 73l0.7 -0.0M132 76l0.2 0.0M164 103l0.2 -0.2M24 105l0.6 -0.4M255 125l0.6 0.1M41 2l0.5 -0.4M49 31l0.1 -0.0M115 110l0.5 0.1M130 86l0.4 -0.2M259 129l0.7 0.2M82 30l0.3 -0.3M199 52l0.7 -0.1M249 110l0.1 -0.2M237 61l0.8 -0.1M19 82l0.6 -0.2M23 43l0.8 0.2'/%3E%3Cpath stroke-width='2.2' d='M31 32l0.3 -0.7M207 23l0.9 -0.1M50 95l0.3 0.2M30 55l0.4 -0.4M252 104l0.6 0.6M55 51l1.4 0.2M26 129l0.4 -0.4M201 43l0.5 -0.7M23 76l0.5 0.2M97 59l1.5 -0.0M149 113l0.4 -0.6M236 106l0.5 -0.5M192 122l0.4 0.7M229 78l0.7 -0.6M10 125l0.5 0.3M67 107l1.0 -0.3M46 94l0.2 -0.4M145 111l1.0 -0.4M239 27l0.1 -0.4M116 8l0.4 -0.2M149 17l0.6 0.6M255 85l1.1 0.1M36 5l0.1 0.7M182 125l0.1 0.2M125 95l0.6 0.8M20 71l1.2 0.6M192 91l1.3 0.7M91 89l1.5 0.6M108 103l1.4 0.1M162 50l1.0 0.2M21 83l1.6 0.6M189 50l1.2 0.1M115 109l0.2 0.4M8 78l0.8 -0.4M182 65l1.0 0.7M67 1l0.6 0.3M53 22l1.5 0.3M115 116l0.6 0.3M52 56l1.3 0.7M229 50l1.0 -0.3M35 65l1.4 0.6M185 124l0.5 -0.5M117 36l0.4 -0.1M163 64l0.6 0.5'/%3E%3Cpath stroke-width='1.3' d='M255 59l0.2 -0.5M227 5l0.7 0.1M80 103l0.1 -0.4M118 3l0.8 -0.3M37 6l0.7 -0.1M164 85l0.8 0.5M178 26l0.5 -0.3M3 61l0.7 -0.3M71 45l0.7 0.0M160 98l0.5 0.3M236 11l0.9 0.2M34 59l0.7 0.4M98 74l0.9 0.3M246 60l0.7 -0.3M188 106l0.7 0.2M55 117l1.0 0.5M140 103l0.4 0.4M223 45l0.2 -0.1M143 100l0.5 -0.5M210 8l0.8 -0.3M87 102l0.2 -0.4M134 94l0.9 0.2M246 64l1.0 -0.4M58 68l0.4 0.2M166 68l0.9 0.1M81 50l0.9 0.4M54 111l1.0 0.0M149 26l0.6 0.0M157 4l1.0 0.0M104 104l0.6 -0.0M180 9l0.6 -0.1M249 120l0.3 -0.0M33 56l0.8 0.4M124 41l0.3 0.1M241 17l0.8 -0.5M50 30l0.7 -0.2M92 81l0.2 0.2M32 66l0.3 -0.3M138 57l0.4 -0.1M138 21l0.3 0.1M166 69l0.9 0.1M223 30l0.8 0.3M235 41l0.4 0.4M57 130l0.9 -0.4M62 94l0.3 -0.4M216 55l0.8 -0.4M105 89l0.1 -0.3M177 118l1.0 -0.4M131 99l0.6 0.2M49 9l0.2 -0.5M143 67l0.6 -0.4M48 27l0.9 0.5M241 12l0.2 0.5M120 99l0.4 -0.0M134 56l0.6 -0.5M182 110l0.3 -0.0M192 53l0.3 -0.3M133 2l0.9 0.3M183 112l0.7 -0.1M156 66l1.0 0.3'/%3E%3C/svg%3E"); }
+.nan { font-size: clamp(16px, 4.4vw, 18px); font-weight: 700; line-height: 1.3; text-wrap: balance; }
+.roll .young { padding-top: 4px; font-size: clamp(13px, var(--line) / 19.3, 14px); line-height: 19px; }
+.young span { display: inline-block; text-wrap: balance; }
+.next-game { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 12px; padding-top: calc(20px * var(--part)); }
+.next-game .main { flex: 1 0 100%; margin-bottom: 6px; }
+.next-game .plain { color: var(--cream); }
+
+/* It prints, the stamp lands, and then come the buttons. The stamp starts off wider than
+   the screen, which is why the page hides whatever sticks out: a phone would zoom out. */
+.roll { transition: height 0.07s linear; }
+[data-at="printing"] .roll { overflow: hidden; }
+[data-at="printing"] .stamp, [data-at="printing"] .next-game, [data-at="stamped"] .next-game { visibility: hidden; }
+[data-at="stamped"] .stamp { animation: land 0.13s ease-in; }
+[data-at="stamped"] .paper { animation: jolt 0.1s 0.13s; }
+[data-at="done"] .next-game { animation: appear 0.2s; }
+@keyframes land { from { transform: rotate(-3deg) scale(1.8); opacity: 0; } }
+@keyframes jolt { 40% { transform: translateY(3px); } }
+@keyframes appear { from { opacity: 0; } }
+
 .page p { overflow-wrap: anywhere; }
 
 dialog {
@@ -372,4 +409,6 @@ dialog form { display: flex; }
 
 @media (prefers-reduced-motion: reduce) {
   .slop { animation: none; }
+  [data-at] .paper { animation: appear 0.25s; }
+  [data-at] .stamp { animation: none; }
 }

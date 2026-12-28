@@ -151,10 +151,17 @@ export async function phone({
       }
       throw new Error(`never got to ${want}, stuck at ${await step()} ${errors.join(' | ')}`);
     },
-    // Quick changes to the page's own style run on the real clock.
-    settled: () => wait(250),
-    shot: async (file, whole) => {
-      await wait(250);
+    // Quick changes to the page's own style run on the real clock, and so does a scroll.
+    settled: async () => {
+      const at = () => evaluate(() => scrollY);
+      for (let last = NaN, now = await at(); now !== last;) {
+        last = now;
+        await wait(250);
+        now = await at();
+      }
+    },
+    async shot(file, whole) {
+      await this.settled();
       await evaluate(() => { window.drawing = true; });
       // Safari's engine shows each drawing when the next one is made.
       for (let i = 0; i < 3; i++) { await run(17); await wait(50); }

@@ -49,7 +49,7 @@ const listening = () => {
 };
 
 test('every sound is whole, never too loud, and begins and ends in silence', () => {
-  const all = [make.pour(1.5), make.pour(1), make.drip(1), make.drip(2), make.slop(1), make.slop(2), make.spoon(), make.clink(), make.setDown()];
+  const all = [make.pour(1.5), make.pour(1), make.drip(1), make.drip(2), make.slop(1), make.slop(2), make.spoon(), make.clink(), make.setDown(), make.till(), make.stamp()];
   for (const sound of all) {
     assert.ok(sound.every(Number.isFinite));
     assert.ok(loudest(sound) > 0.2 && loudest(sound) <= 0.81);
@@ -117,6 +117,25 @@ test('switched off, it never starts', () => {
   sound.hush();
   sound.rest();
   assert.equal(opened, 0);
+});
+
+test('the receipt can still be heard once the cup has gone', async () => {
+  const { sound, phone, heard } = listening();
+  sound.talking = true;
+  sound.tea(1, { fullness: 0.5, swing: 0.5, ml: 0 });
+  assert.equal(sound.out.gain.value, 0.4);
+  sound.rest();
+  assert.equal(sound.out.gain.value, 1, 'no longer turned down for the voice');
+  sound.wake();
+  sound.play('till');
+  sound.play('stamp');
+  sound.sleep();
+  assert.deepEqual(heard, ['till', 'stamp']);
+  assert.ok(phone.started.slice(-2).every((source) => !source.stopped), 'the stamp rings on');
+  // And the next game starts with the sound awake, even if it comes at once.
+  sound.wake();
+  await new Promise((ready) => { setTimeout(ready, 1600); });
+  assert.equal(phone.state, 'running');
 });
 
 test('a phone with no sound at all does not mind', () => {

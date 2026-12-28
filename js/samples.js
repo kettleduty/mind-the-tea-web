@@ -156,6 +156,31 @@ export function clink() {
   return finish(sound, 0.42, 0.05);
 }
 
+// A till printing one line: a row of pins that strike the paper, and a click as it
+// moves up.
+export function till() {
+  const chance = dice(31);
+  let sound = blank(0.11);
+  for (let t = 0.002; t < 0.082; t += 0.0052) {
+    const start = Math.round(t * RATE);
+    const hard = 0.6 + 0.4 * chance();
+    for (let i = 0; i < 44; i++) sound[start + i] += hard * (chance() * 2 - 1) * Math.exp(-i / 12);
+  }
+  sound = ring(sound, () => 2300, 0.5);
+  struck(sound, 0.088, 1250, [[1, 0.5, 0.004], [2.3, 0.3, 0.002]], 0.6);
+  return finish(sound, 0.3, 0.01);
+}
+
+// A rubber stamp coming down on a counter. A phone's speaker can hardly play anything
+// below 200 Hz, so most of it is above that.
+export function stamp() {
+  const chance = dice(32);
+  let sound = blank(0.3);
+  sound = hiss(sound, chance, (t) => Math.min(1, t / 0.001) * Math.exp(-t / 0.012), 0.5);
+  struck(sound, 0, 245, [[1, 1, 0.045], [1.9, 1, 0.03], [3.4, 0.6, 0.014]], 1.1);
+  return finish(sound, 0.78, 0.05);
+}
+
 // A mug put down on a table.
 export function setDown() {
   const sound = blank(0.35);

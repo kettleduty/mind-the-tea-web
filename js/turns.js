@@ -8,6 +8,7 @@
 
 import { COUNT_FROM, PENALTY, ROUNDS, TIMES } from './rules.js';
 import { whole } from './slosh.js';
+import { awardsFor } from './awards.js';
 import { Dealer, dice, levelsFor } from './deal.js';
 
 const LIVE = ['dare', 'pass', 'down'];
@@ -19,13 +20,18 @@ export class Game {
   constructor({ mode, players, rounds = ROUNDS.usual, pack, chance = dice(), tell = () => {} }) {
     this.quick = mode === 'quick';
     this.rounds = this.quick ? 1 : rounds;
-    this.players = players.map(({ name, cup }) => ({ name, cup, total: 0, lastHard: false }));
+    this.players = players.map(({ name, cup }) => ({ name, cup, total: 0, lastHard: false, dry: false }));
     this.tell = tell;
+    this.chance = chance;
     this.dealer = new Dealer(pack.filter((d) => (d.minPlayers ?? 2) <= players.length), chance);
     this.brewOff = false;
     this.paused = null;
-    this.handover = null;
     this.turn = null;
+    this.lost = 0;         // millilitres gone from this cup, as far as the rules have seen
+    this.slop = null;      // the one going over now
+    this.handover = null;  // the last pass
+    this.handovers = [];   // every pass that lost some, and everybody's biggest slop in
+    this.slops = [];       // each of their turns, for the awards
     // The turns that come after this one.
     this.queue = Array.from({ length: this.rounds }, (_, i) => lap(this.players, i + 1)).flat();
   }
@@ -72,14 +78,26 @@ export class Game {
   }
 
   // The cup has a new player. The bars come first if they start a new round.
-  nextTurn() {
+  // `shared` is their half of what was lost on the way.
+  nextTurn(shared = 0) {
     const last = this.turn?.round;
-    this.turn = { ...this.queue.shift(), ml: 0, extra: 0, swapped: false, skipped: false, dodged: false, table: false };
+    this.turn = {
+      ...this.queue.shift(), ml: 0, extra: 0, shared, slop: 0, swapped: false, skipped: false, dodged: false, table: false,
+    };
     if (last && this.round > last) this.go('between');
     else this.startTurn();
   }
 
+  // The cup has left the player's hands, so what the turn cost is settled.
+  endTurn() {
+    const { player, round, ml, extra, shared, slop } = this.turn;
+    if (slop) this.slops.push({ player, ml: slop });
+    if (round && !(ml + extra + shared)) player.dry = true;
+  }
+
   startTurn() {
+    this.lost = 0;
+    this.slop = null;
     this.step = 'pour';
     this.time = 0;
     this.tell('pour', { cup: this.player.cup, seconds: this.pouring });
@@ -144,6 +162,7 @@ export class Game {
         break;
       }
       case 'dare':
+        this.watch(lost, dt);
         this.left = Math.max(0, this.left - dt);
         if (table && !this.turn.table) {
           this.turn.table = true;
@@ -152,7 +171,12 @@ export class Game {
         }
         if (this.left <= 0) this.dareOver(lost);
         break;
+      case 'pass':
+        this.lost = lost;
+        this.slop = null;
+        break;
       case 'down':
+        this.watch(lost, dt);
         if (down) this.cupDown(lost);
         break;
       case 'after':
@@ -165,6 +189,20 @@ export class Game {
     }
   }
 
+  // The most that goes over in one go. It is the number that pops up beside the spot,
+  // so it counts whole millilitres in the same way.
+  watch(lost, dt) {
+    if (lost > this.lost) {
+      this.slop ??= { from: whole(this.lost) };
+      this.slop.gap = 0;
+      this.turn.slop = Math.max(this.turn.slop, whole(lost) - this.slop.from);
+    } else if (this.slop) {
+      this.slop.gap += dt;
+      if (this.slop.gap > TIMES.slop) this.slop = null;
+    }
+    this.lost = lost;
+  }
+
   // Everybody has seen the bars.
   moveOn() {
     if (!this.paused && this.step === 'between') this.startTurn();
@@ -172,6 +210,7 @@ export class Game {
 
   goLive(step) {
     this.after = null;
+    this.slop = null;
     this.tell('live');
     this.go(step);
   }
@@ -224,9 +263,12 @@ export class Game {
     const each = Math.ceil(ml / 2);
     giver.total += each;
     taker.total += each;
+    this.turn.shared += each;
     this.handover = { ml, each, giver, taker };
+    if (ml) this.handovers.push(this.handover);
+    this.endTurn();
     this.tell('taken', this.handover);
-    this.nextTurn();
+    this.nextTurn(each);
   }
 
   get canDodge() {
@@ -251,6 +293,7 @@ export class Game {
   }
 
   finish() {
+    this.endTurn();
     const most = Math.max(...this.players.map((p) => p.total));
     const tied = this.players.filter((p) => p.total === most);
     if (tied.length > 1) {
@@ -261,6 +304,7 @@ export class Game {
       return;
     }
     [this.loser] = tied;
+    this.luck = this.chance();  // picks the line at the foot of the receipt
     this.go('done');
   }
 
@@ -272,6 +316,10 @@ export class Game {
   // Lowest first. Players with the same total stay in seat order.
   get standings() {
     return [...this.players].sort((a, b) => a.total - b.total);
+  }
+
+  get awards() {
+    return awardsFor(this);
   }
 
   pause(why = 'pause') {

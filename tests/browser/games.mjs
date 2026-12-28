@@ -1,6 +1,7 @@
 // Plays whole games with random players, hands and presses. It adds up the
-// scores itself from what is on the screen, and compares them with the list at
-// the end. It also looks for anything overlapping, on six sizes of screen.
+// scores itself from what is on the screen, and compares them with the receipt at
+// the end, awards and all. It also looks for anything overlapping, on six sizes of
+// screen.
 //
 //   node tests/browser/games.mjs 1 12      12 games, from number 1
 //
@@ -39,6 +40,40 @@ const watch = () => {
   };
 };
 
+// Keeps a list of every number that popped up beside the rim in a dare, or while the
+// last cup was being put down.
+const noteSlops = async () => {
+  const { Stage } = await import(new URL('js/stage.js', document.baseURI).href);
+  const { showSlop } = Stage.prototype;
+  const play = document.getElementById('play');
+  window.slops = [];
+  let last = null;
+  Stage.prototype.showSlop = function (...args) {
+    showSlop.apply(this, args);
+    if (!this.slop?.shown || !['dare', 'down'].includes(play.dataset.step)) return;
+    if (this.slop !== last) window.slops.push([play.querySelector('[data-is="whose"]').textContent.split(', your')[0], 0]);
+    last = this.slop;
+    window.slops.at(-1)[1] = this.slop.shown;
+  };
+};
+
+// The receipt, as somebody would read it.
+const readReceipt = () => {
+  const page = document.getElementById('receipt');
+  const words = (name) => page.querySelector(`[data-is="${name}"]`).innerText.replace(/\s+/g, ' ').trim();
+  return {
+    at: page.dataset.at,
+    list: [...page.querySelectorAll('.totals li')].map((row) => [row.children[0].textContent, parseInt(row.children[1].textContent, 10)]),
+    bold: [...page.querySelectorAll('.totals .loser')].map((row) => row.children[0].textContent),
+    awards: [...page.querySelectorAll('.awards .line')].map((row) => [
+      row.dataset.award,
+      [...row.querySelectorAll('dd span')].map((name) => name.textContent.replace(/,$/, '')),
+      parseInt(row.querySelector('dd b:not([hidden])')?.textContent, 10) || null,
+    ]),
+    result: words('result'), who: words('who'), game: `${words('shop')}. ${words('played')}. ${words('duty')}. ${words('young')}`, nan: words('nan'),
+  };
+};
+
 async function playOne(number, count) {
   const chance = dice(number * 7919);
   const pick = (list) => list[Math.floor(chance() * list.length)];
@@ -49,10 +84,10 @@ async function playOne(number, count) {
   let careful = chance() < 0.25;
   const [width, height] = SCREENS[number % SCREENS.length];
   const drink = pick(['tea', 'coffee']);
+  const browser = pick([{}, {}, {}, { iPhone: false }, { iPhone: false, asks: true }]);
+  const reduce = chance() < 0.3;
   const p = await phone({
-    width, height,
-    ...pick([{}, {}, {}, { iPhone: false }, { iPhone: false, asks: true }]),
-    reduce: chance() < 0.3,
+    width, height, ...browser, reduce,
     luck: number,
     safe: height === 874 ? [62, 34] : null,
     store: {
@@ -110,7 +145,15 @@ async function playOne(number, count) {
     check(new Set(names.map((name) => name.toLowerCase())).size === size, `players share a name: ${names}`);
     const score = Object.fromEntries(names.map((name) => [name, 0]));
     await hand(HANDS.steady);
+    await evaluate(noteSlops);
     await touch('[data-is="pour"]');
+
+    // For the awards. Nobody can see what was lost in a pass in Quick Round.
+    const dropsBefore = count.drops;
+    const dry = new Set();
+    let worst = null;
+    let cost = 0;     // of this turn so far
+    let brewing = false;
 
     let before = '';
     let planned = false;
@@ -154,12 +197,19 @@ async function playOne(number, count) {
         check((await p.step()) === 'pour', 'the bars did not go');
       } else if (now.step === 'tie') {
         count.brewOffs++;
+        brewing = true;
+        cost = 0;
         careful = false;
         ended = false;
         await touch(inGame('brew'));
       } else if (now.step === 'read') {
-        const each = /, (\d+)\sml each/.exec(now.shared);
-        if (each && handover) for (const name of handover) score[name] += Number(each[1]);
+        const [, ml, each] = (/pass: (\d+)\sml, (\d+)\sml each/.exec(now.shared) ?? [0, 0, 0]).map(Number);
+        if (handover) {
+          for (const name of handover) score[name] += each;
+          if (ml > (worst?.ml ?? 0)) worst = { names: handover, ml };
+          if (!cost && !each && !brewing) dry.add(handover[0]);
+          cost = each;
+        }
         handover = null;
         for (const [name, ml] of bars ?? []) check(score[name] === ml, `${name}: the bar says ${ml}, the turns add up to ${score[name]}`);
         bars = null;
@@ -187,6 +237,7 @@ async function playOne(number, count) {
         const plain = (words) => words.replace(/\s/g, '');
         handover = [name, names.find((other) => plain(other) === plain(then.next))];
         score[name] += Number(ml);
+        cost += Number(ml);
         count.turns++;
         await touch(inGame('pad'), 1100);
         check((await p.step()) !== 'pass', 'holding the pad for 1.1 s did nothing');
@@ -199,22 +250,61 @@ async function playOne(number, count) {
         ended = true;
         const [, name, ml] = LOST.exec(now.lost);
         score[name] += Number(ml);
+        if (!cost && !Number(ml) && !brewing) dry.add(name);
         count.turns++;
         await hand(HANDS.steady);
       }
     }
 
     if ((await p.step()) !== 'menu') throw new Error(`stuck at ${await p.step()}`);
+    // It prints by itself, or at once if somebody taps it.
+    await run(chance() * 2000);
+    if (chance() < 0.4) { await touch('.paper'); await run(500); } else await run(3200);
     (await p.faults()).forEach((fault) => faults.add(fault));
-    const list = await evaluate(() => [...document.querySelectorAll('.totals li')]
-      .map((row) => [row.children[0].textContent, parseInt(row.children[1].textContent, 10)]));
+    const { at, list, bold, awards, result, who, game, nan } = await evaluate(readReceipt);
+    check(at === 'done', `the receipt is still at ${at}`);
     check(list.length === size, `${list.length} rows for ${size} players`);
     check(list.every(([, ml], i) => !i || ml >= list[i - 1][1]), 'the list is out of order');
     check(list.at(-1)[1] > list.at(-2)[1], 'a tie got through');
     // Quick Round never shows what was lost in a pass, so only The Round adds up.
     if (!quick) for (const [name, ml] of list) check(score[name] === ml, `${name}: the list says ${ml}, the turns add up to ${score[name]}`);
-    const result = await evaluate(() => document.querySelector('[data-is="result"]').innerText.replace(/\s+/g, ' '));
-    check(result === `${list.at(-1)[0]} makes the ${drink}.`, `the wrong ending: ${result}`);
+    const loser = list.at(-1)[0];
+    check(result === `${loser} makes the ${drink}.` && who === loser && bold.join() === loser, `the wrong ending: ${result} ${who}, ${bold}`);
+    const wanted = drink === 'tea' ? ['Tea', 'Kettle duty', 'kettle'] : ['Coffee', 'Coffee duty', 'coffee maker'];
+    check(game === `Mind the ${wanted[0]}. ${quick ? 'Quick Round' : `The Round, ${rounds} ${rounds === 1 ? 'turn' : 'turns'} each`}. ${wanted[1]}. Too young for the ${wanted[2]}? Nominate a grown-up.`, `the wrong words: ${game}`);
+    check(/^“[KMT].+\.”$/.test(nan), `Nan said ${nan}`);
+
+    // The awards, worked out from what was on the screen during the game.
+    const steady = list.filter(([, ml]) => ml === list[0][1]).map(([name]) => name);
+    const slops = await evaluate(() => window.slops);
+    const biggest = slops.reduce((most, one) => (one[1] > (most?.[1] ?? 0) ? one : most), null);
+    const due = [];
+    if (steady.length < 3) due.push(['steadiest', steady, null]);
+    if (worst) due.push(['handover', worst.names, worst.ml]);
+    if (biggest) due.push(['slop', [biggest[0]], biggest[1]]);
+    if (dry.size && dry.size < size && (rounds > 1 || steady.length > 2)) due.push(['dry', list.map(([name]) => name).filter((name) => dry.has(name)), null]);
+    const same = ([kind, names, ml], other) => kind === other?.[0] && names.join() === other[1].join() && (ml ?? other[2]) === other[2];
+    const seen = quick ? awards.filter(([kind]) => ['steadiest', 'slop'].includes(kind)) : awards;
+    const expected = quick ? due.filter(([kind]) => kind !== 'dry') : due.slice(0, 3);
+    // Tea that goes over in a drop pops up on the screen, and is then given back.
+    if (count.drops === dropsBefore) {
+      check(seen.length === expected.length && seen.every((award, i) => same(award, expected[i])), `awards: ${JSON.stringify(seen)}, not ${JSON.stringify(expected)}`);
+      for (const [kind] of awards) count[kind] = (count[kind] ?? 0) + 1;
+    }
+
+    // One tap plays the same again.
+    if (chance() < 0.3) {
+      await p.settled();
+      const seen = await evaluate(() => document.querySelector('[data-is="again"]').getBoundingClientRect().bottom <= innerHeight);
+      check(seen || reduce, '“Play again” is off the screen');
+      if (!seen) await evaluate(() => scrollTo(0, 9999));
+      await touch('[data-is="again"]');
+      await run(100);
+      const now = await evaluate(watch);
+      check(now.step === 'pour', `“Play again” went to ${now.step}`);
+      check(now.whose.startsWith(names[0]), `“Play again” started with ${now.whose}`);
+      count.again++;
+    }
   } catch (error) {
     faults.add(`stopped: ${error.message.split('\n')[0]}`);
   }
@@ -227,7 +317,7 @@ async function playOne(number, count) {
   return faults.size > 0;
 }
 
-const count = { games: 0, turns: 0, presses: 0, pauses: 0, drops: 0, tables: 0, brewOffs: 0, bars: 0 };
+const count = { games: 0, turns: 0, presses: 0, pauses: 0, drops: 0, tables: 0, brewOffs: 0, bars: 0, again: 0 };
 let faulty = 0;
 for (let number = first; number < first + many; number++) {
   if (await playOne(number, count)) faulty++;

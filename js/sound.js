@@ -14,6 +14,8 @@ const RECIPES = {
   go: [() => make.spoon(2870)],
   clink: [() => make.clink()],
   setDown: [() => make.setDown()],
+  till: [() => make.till()],
+  stamp: [() => make.stamp()],
 };
 
 const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
@@ -164,11 +166,17 @@ export class Sound {
     const now = this.context.currentTime;
     this.slosh.gain.cancelScheduledValues(now);
     this.slosh.gain.setTargetAtTime(0, now, 0.02);
+    this.out.gain.setTargetAtTime(1, now, 0.02);
   }
 
-  // Back to the menus, so let the phone rest once the last sound has died away.
+  // The cup has gone.
   rest() {
     this.hush();
+    this.sleep();
+  }
+
+  // Let the phone rest once the last sound has died away. The next tap wakes it.
+  sleep() {
     clearTimeout(this.resting);
     if (this.context) this.resting = setTimeout(() => this.context.suspend().catch(() => {}), 1500);
   }

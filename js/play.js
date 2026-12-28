@@ -28,8 +28,8 @@ export class Play {
       hold(is.swap, () => this.game.swap()),
       hold(is.skip, () => { this.game.skip(); this.show(); }),
       hold(is.dodge, () => { this.game.dodge(); this.show(); }),
-      hold(is.pad, () => this.game.take(stage.lost), TIMES.take),
-      hold(is.isdown, () => this.game.cupDown(stage.lost)),
+      hold(is.pad, () => this.game.take(this.kept), TIMES.take),
+      hold(is.isdown, () => this.game.cupDown(this.kept)),
     ];
     is.skip.querySelector('[data-is="label"]').textContent += `, +${amount(PENALTY.skip)}`;
     is.dodge.querySelector('[data-is="label"]').textContent += `, +${amount(PENALTY.dodge)}`;
@@ -273,7 +273,8 @@ export class Play {
     for (const hold of holds) hold.tick(dt);
     if (this.game !== game) return;
 
-    // Tea does not count if it went over because the phone was falling.
+    // Tea does not count if it went over because the phone was falling, so the rules
+    // hear nothing of it until that is settled.
     if (sense.lightSince === null) this.kept = stage.lost;
     else if (sense.dropped && !game.paused && !['tie', 'done'].includes(game.step)) {
       stage.slosh.lost = Math.min(stage.lost, this.kept);
@@ -281,7 +282,7 @@ export class Play {
       game.pause('dropped');
     }
     game.tick(dt, {
-      lost: stage.lost,
+      lost: this.kept,
       level: sense.level,
       tipped: sense.tilt > TIPPED * sense.numbers.levelWithin,
       table: game.step === 'dare' && sense.putDown(),

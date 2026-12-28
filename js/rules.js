@@ -17,6 +17,8 @@ export const TIMES = Object.freeze({
   stuck: 8,          // until “It’s down” offers to do that instead
   after: 3,          // left for “Didn’t do it” once the last cup is down
   between: 4,        // the bars between rounds
+  receipt: 3,        // until the receipt has printed and the stamp has landed
+  slop: 0.4,         // a longer gap than this, and the next drop starts another slop
 });
 
 // Millilitres.
@@ -38,6 +40,10 @@ export const LEVELS = Object.freeze({
   last: ['medium', 'hard'],
   brewOff: ['hard'],
 });
+
+// On the receipt: how many awards there may be, and how many people may share the one
+// for steadiest hands.
+export const AWARDS = Object.freeze({ most: 3, shared: 2 });
 
 export const GROUP = Object.freeze({ fewest: 2, most: 10, usual: 4 });
 export const ROUNDS = Object.freeze({ choices: [1, 3, 5], usual: 3 });

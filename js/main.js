@@ -1,19 +1,20 @@
 // Starts everything and moves between the menus and the cup.
 
-import { NUMBERS, amount } from './slosh.js';
+import { NUMBERS } from './slosh.js';
 import { SENSING } from './sense.js';
 import { Stage } from './stage.js';
 import { Store, known } from './store.js';
 import { Tuner } from './tune.js';
 import { WhoIsIn } from './who.js';
 import { Play } from './play.js';
+import { Receipt } from './receipt.js';
 import { Voice } from './voice.js';
 import { Sound } from './sound.js';
 
 const find = (id) => document.getElementById(id);
 const named = (name) => document.querySelector(`[data-is="${name}"]`);
 
-const PAGES = ['home', 'who', 'totals'];
+const PAGES = ['home', 'who', 'receipt'];
 const CUPS = ['tune', 'play'];
 const NUMBERS_IN_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
 const turnsEach = (rounds) => `${NUMBERS_IN_WORDS[rounds]} ${rounds === 1 ? 'turn' : 'turns'} each`;
@@ -29,6 +30,7 @@ const stage = new Stage(stageBox, {
 });
 const tuner = new Tuner(find('tune'), stage, store);
 const who = new WhoIsIn(find('who'), store);
+const receipt = new Receipt(find('receipt'), sound);
 const play = new Play(find('play'), stage, store, voice, { over: gameOver, leave: () => show('who') });
 let mode = 'round';
 
@@ -86,19 +88,8 @@ async function startGame() {
 function gameOver(game) {
   store.played = true;
   store.save();
-  named('result').textContent = `${game.loser.name} makes the ${store.drink}.`;
-  named('played').textContent = game.quick ? 'Quick Round' : `The Round, ${turnsEach(game.rounds).toLowerCase()}`;
-  named('totals').replaceChildren(...game.standings.map((player) => {
-    const row = document.createElement('li');
-    const name = document.createElement('span');
-    const total = document.createElement('b');
-    name.textContent = player.name;
-    total.textContent = amount(player.total);
-    row.append(name, total);
-    row.classList.toggle('last', player === game.loser);
-    return row;
-  }));
-  show('totals');
+  show('receipt');
+  receipt.show(game, store.drink);
 }
 
 function pickDrink(drink) {

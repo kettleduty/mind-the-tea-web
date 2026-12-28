@@ -183,6 +183,8 @@ export async function tour(p, mode, look) {
     await hand(HANDS.table);
   }
   await until('menu', 90000);
-  await run(100);
-  await look('totals');
+  await run(1500);
+  await look('printing');
+  await run(2500);
+  await look('receipt');
 }
