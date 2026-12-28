@@ -151,6 +151,33 @@ const STORIES = {
     check(seats === 'Nan,Ellie,Mo', `“Who’s in?” still has ${seats}`);
   }],
 
+  'The phone rings while tea is going over, and not a drop more goes': [TWO, async (p, { check }) => {
+    const { evaluate, touch, run, until } = p;
+    const spilled = () => evaluate(words, inGame('spilled'));
+    const away = (hidden) => evaluate((hidden) => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+    await touch('[data-mode="quick"]');
+    await p.hand(HANDS.steady);
+    await touch('[data-is="pour"]');
+    await until('dare');
+    // Tipped a long way for as long as it takes.
+    await p.hand(() => ({ pull: [0.8, 0, -0.6], spin: 9 }));
+    await run(200);
+    const before = await spilled();
+    check(/[1-9]/.test(before), `nothing has gone over yet: ${before}`);
+    await away(true);
+    await run(3000);
+    await away(false);
+    check(await evaluate(words, inGame('why')) === 'Tea’s on hold.', 'it did not stop');
+    await p.hand(HANDS.steady);
+    await run(500);
+    await touch(inGame('carryon'));
+    await until('dare');
+    check(await spilled() === before, `it was “${before}” and is now “${await spilled()}”`);
+  }],
+
   'The page closes in the middle of Dan’s dare, and the game carries on': [FOUR, async (p, { check, look }) => {
     const { evaluate, touch, run, until, reopen } = p;
     const says = (name) => evaluate(words, inGame(name));

@@ -61,6 +61,23 @@ test('somebody who leaves takes their score with them, and everybody else keeps 
   }
 });
 
+// None of the dares on this page needs three people, so here are some that do.
+test('whoever takes over from a player who left has a turn of their own, whatever that player was doing', () => {
+  for (const mode of ['round', 'quick']) {
+    const pack = (mode === 'quick' ? QUICK : HOUSE_BLEND).map((dare) => ({ ...dare, minPlayers: 3 }));
+    const { game } = make({ mode, players: 4, rounds: 1, pack: [...pack, { ...HOUSE_BLEND[0], id: 'for-two' }] });
+    play(game, at(mode === 'quick' ? 'dare' : 'level', 'Nan'));
+    leaves(game);
+    assert.equal(game.after, 'dare');
+    leaves(game, 'Nan');
+    assert.equal(game.step, 'hand');
+    leaves(game, 'Ellie');
+    assert.equal(game.step, 'hand', 'Dad has not taken hold of it yet');
+    play(game, at('dare', 'Dad'));
+    assert.equal(game.left, game.whole);
+  }
+});
+
 test('if whoever has the cup leaves, their turn counts for nothing and the next player takes hold of it', () => {
   for (const mode of ['round', 'quick']) {
     for (const step of ['pour', 'read', 'level', 'count', 'dare', 'pass']) {

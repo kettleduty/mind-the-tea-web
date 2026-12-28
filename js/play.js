@@ -157,6 +157,7 @@ export class Play {
         stage.sound.play('setDown');
         break;
       case 'pause':
+        stage.live = false; // now, and not after the next frame
         voice.stop();
         stage.sound.hush();
         this.is.staying.hidden = true;

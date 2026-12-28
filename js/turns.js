@@ -99,8 +99,10 @@ export class Game {
     this.tell('step', step);
   }
 
-  // `shared` is this player's half of what was lost on the way to them.
+  // `shared` is this player's half of what was lost on the way to them. Whatever the last
+  // player was levelling the cup for is no business of theirs.
   nextTurn(shared = 0) {
+    this.after = null;
     this.turn = {
       ...this.queue.shift(),
       ml: 0, extra: 0, shared, slop: 0, swapped: false, skipped: false, dodged: false, table: false,
