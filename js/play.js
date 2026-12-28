@@ -1,7 +1,7 @@
 // The game on screen. The rules are in turns.js. This shows each step, says it
 // aloud, and tells the rules what the phone feels.
 
-import { FLAT, PENALTY, TIMES, TIPPED } from './rules.js';
+import { FLAT, GROUP, PENALTY, TIMES, TIPPED } from './rules.js';
 import { Game } from './turns.js';
 import { HOUSE_BLEND, QUICK, wording } from './dares.js';
 import { whole, amount } from './slosh.js';
@@ -15,7 +15,7 @@ const list = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -
 const capital = (words) => words[0].toUpperCase() + words.slice(1);
 
 export class Play {
-  constructor(root, stage, store, voice, { over, leave }) {
+  constructor(root, stage, store, voice, { over, end, left }) {
     Object.assign(this, { root, stage, store, voice, over });
     this.is = Object.fromEntries([...root.querySelectorAll('[data-is]')]
       .filter((e) => e.dataset.is !== 'label')
@@ -34,8 +34,16 @@ export class Play {
     is.skip.querySelector('[data-is="label"]').textContent += `, +${amount(PENALTY.skip)}`;
     is.dodge.querySelector('[data-is="label"]').textContent += `, +${amount(PENALTY.dodge)}`;
     is.pause.addEventListener('click', () => this.game.pause());
-    is.carryon.addEventListener('click', () => { stage.sound.wake(); this.game.resume(); this.show(); });
-    is.endgame.addEventListener('click', () => { this.end(); leave(); });
+    is.carryon.addEventListener('click', () => {
+      stage.sound.wake();
+      const leaving = this.leaving;
+      if (leaving.length) left(leaving);
+      this.game.resume(leaving);
+      this.show();
+    });
+    is.change.addEventListener('click', () => this.whoIsLeft());
+    is.staying.addEventListener('change', () => this.countThem());
+    is.endgame.addEventListener('click', () => { this.end(); end(); });
     is.brew.addEventListener('click', () => this.game.brew());
     is.moveon.addEventListener('click', () => this.game.moveOn());
 
@@ -111,6 +119,7 @@ export class Play {
       case 'pause':
         voice.stop();
         stage.sound.hush();
+        this.is.staying.hidden = true;
         this.show();
         break;
       case 'step':
@@ -120,6 +129,7 @@ export class Play {
         if (detail === 'pass') {
           voice.say(`Pass to ${game.next.name}.${game.turnTotal ? ` ${capital(millilitres(game.turnTotal))}.` : ''}`);
         }
+        if (detail === 'hand') voice.say(`Pass to ${game.player.name}.`);
         if (detail === 'down' && game.turnTotal) voice.say(`${capital(millilitres(game.turnTotal))}.`);
         for (const hold of this.holds) hold.reset();
         if (detail === 'done') {
@@ -145,7 +155,7 @@ export class Play {
     const heading = game.after ?? step;           // what the level check leads to
     const levelling = ['level', 'count'].includes(step);
     const card = ['read', 'dare'].includes(step) || (levelling && heading === 'dare') || (quick && step === 'pour');
-    const passing = ['pass', 'down', 'after'].includes(step);
+    const passing = ['pass', 'hand', 'down', 'after'].includes(step);
     const faces = {
       dare: card || levelling,
       pass: passing,
@@ -179,7 +189,9 @@ export class Play {
     if (step === 'count') is.count.textContent = game.count;
 
     if (passing) {
-      const to = step === 'pass';
+      const { taker } = game;
+      const hand = step === 'hand';  // whoever had the cup has gone, so there is nothing to tell
+      const to = step === 'pass' || hand;
       is.passto.textContent = to ? 'Pass to' : step === 'down' ? 'Put the cup down. Gently.' : 'Cup’s down.';
       is.passto.classList.toggle('whole', !to);
       is.next.hidden = !to;
@@ -187,18 +199,19 @@ export class Play {
       is.here.hidden = !to;
       if (to) {
         const { width, height } = stage.picture;
-        fitName(is.next, game.next.name, { width: width - 64, one: Math.min(132, height * 0.17), two: Math.min(92, height * 0.132) });
+        fitName(is.next, taker.name, { width: width - 64, one: Math.min(132, height * 0.17), two: Math.min(92, height * 0.132) });
         is.passface.style.setProperty('--name', is.next.style.fontSize);
         is.next.style.fontSize = '';
-        is.here.textContent = `${game.next.name}, hold\u00a0here`;
+        is.here.textContent = `${taker.name}, hold\u00a0here`;
         is.pad.setAttribute('aria-label', is.here.textContent);
       }
       is.dodge.classList.toggle('gone', !game.canDodge);
       is.isdown.hidden = true;
       is.lost.textContent = `${player.name}, ${amount(game.turnTotal)}.`;
       is.total.textContent = `Total ${amount(player.total)}.`;
+      is.loss.classList.toggle('gone', hand);
       is.still.textContent = to ? 'Still live. Spills are shared.' : 'Still live.';
-      is.still.classList.toggle('gone', step === 'after');
+      is.still.classList.toggle('gone', hand || step === 'after');
     }
 
     if (card) keepWhole(is.whose);
@@ -206,10 +219,14 @@ export class Play {
     if (passing) this.squeeze(is.passface);
 
     const { drink } = this.store;
-    is.why.textContent = paused === 'dropped' ? 'Let’s pick that up. Everyone all right?' : `${capital(drink)}’s on hold.`;
+    const changing = !is.staying.hidden;
+    is.why.textContent = changing ? 'Who’s still in?'
+      : paused === 'dropped' ? 'Let’s pick that up. Everyone all right?' : `${capital(drink)}’s on hold.`;
+    is.joining.hidden = !changing;
+    is.change.hidden = changing || game.players.length <= GROUP.fewest;
     if (faces.between && !paused) this.bars();
     if (step === 'tie') {
-      const tied = game.queue.map(({ player }) => player);
+      const { tied } = game;
       const all = tied.length === game.players.length && tied.length > 2 ? 'Everyone' : list(tied.map((p) => p.name));
       is.tied.textContent = `${all} tied on ${amount(tied[0].total)}. One more dare each. ${tied[0].name} goes first.`;
       is.brew.textContent = `Pour the ${drink}`;
@@ -217,6 +234,43 @@ export class Play {
     this.fact = {};
     this.numbers();
     this.clear();
+  }
+
+  // Everybody in the game, with a tick to take away if they have gone.
+  whoIsLeft() {
+    const { staying } = this.is;
+    staying.replaceChildren(...this.game.players.map(({ name, total }) => {
+      const row = document.createElement('li');
+      const label = Object.assign(document.createElement('label'), { className: 'switch' });
+      const tick = Object.assign(document.createElement('input'), { type: 'checkbox', checked: true });
+      label.append(tick, ...[['span', name], ['b', amount(total)]].map(([kind, words]) => (
+        Object.assign(document.createElement(kind), { textContent: words }))));
+      row.append(label);
+      return row;
+    }));
+    staying.hidden = false;
+    this.countThem();
+    this.show();
+    // If they do not all fit, stop in the middle of a row, to show that there are more.
+    staying.style.maxHeight = '';
+    const { clientHeight: room, offsetHeight: tall, scrollHeight, children } = staying;
+    if (scrollHeight <= room + 1) return;
+    const middles = [...children].map((row) => row.offsetTop - children[0].offsetTop + row.offsetHeight / 2);
+    staying.style.maxHeight = `${Math.max(...middles.filter((y) => y <= room)) + tall - room}px`;
+  }
+
+  // At least two have to stay.
+  countThem() {
+    const { staying, joining } = this.is;
+    const ticks = [...staying.querySelectorAll('input')];
+    const enough = ticks.filter((tick) => tick.checked).length > GROUP.fewest;
+    for (const tick of ticks) tick.disabled = tick.checked && !enough;
+    joining.textContent = enough ? 'Anybody new can join the next game.' : 'It takes two, so nobody else can leave.';
+  }
+
+  get leaving() {
+    const ticks = this.is.staying.hidden ? [] : [...this.is.staying.querySelectorAll('input')];
+    return this.game.players.filter((player, i) => ticks[i]?.checked === false);
   }
 
   // How everybody is doing, before a new round. The shortest bar comes first.

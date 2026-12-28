@@ -63,6 +63,8 @@ export async function tour(p, mode, look) {
       if (turn === 1) {
         await open(inGame('pause'));
         await look('paused');
+        await open(inGame('change'));
+        await look('change');
         await open(inGame('carryon'));
       }
       await hand(() => ({ pull: [0.16, -0.1, -1] }));
@@ -136,7 +138,18 @@ export async function tour(p, mode, look) {
     await until('between');
     await look('bars');
     await open(inGame('moveon'));
-    if (mode === 'ten') return;
+    if (mode === 'ten') {
+      // The first two go home, one of them with the cup.
+      await until('read');
+      await open(inGame('pause'));
+      await open(inGame('change'));
+      await look('change');
+      for (const gone of [1, 2]) await touch(`${inGame('staying')} li:nth-child(${gone}) label`);
+      await look('gone');
+      await open(inGame('carryon'));
+      await look('hand');
+      return;
+    }
     for (let n = 0; n < length; n++) { await turn([0, 0.4, 0.3, 0.2][n]); await touch(inGame('pad'), 1100); }
     await until('between');
     await look('bars');

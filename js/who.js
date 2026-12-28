@@ -98,6 +98,12 @@ export class WhoIsIn {
     this.draw();
   }
 
+  // They have gone home in the middle of a game, so they are not in the next one.
+  without(gone) {
+    this.players = this.players.filter((player) => !gone.some(({ name }) => name === player.name));
+    this.save();
+  }
+
   save() {
     this.players = tidy(this.players);
     this.store.players = this.players;

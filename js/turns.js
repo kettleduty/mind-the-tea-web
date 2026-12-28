@@ -2,16 +2,20 @@
 // can be played by a test. Every number is in rules.js.
 //
 // A turn goes: pour, read, level, count, dare, pass. The tea is live in the dare
-// and the pass. Taking hold of the cup ends one turn and starts the next, after a
-// look at the bars ("between") if that is also a new round. After the very last
-// dare comes "down" (still live) and then "after" (not live).
+// and the pass. Taking hold of the cup ends one turn and starts the next. After the
+// very last dare comes "down" (still live) and then "after" (not live).
+//
+// Sometimes a turn has to wait, with the tea frozen. "between" shows the bars before
+// a new round. "tie" says who is in the brew-off. "hand" is for taking hold of the cup
+// when whoever had it has left the game.
 
-import { COUNT_FROM, PENALTY, ROUNDS, TIMES } from './rules.js';
+import { COUNT_FROM, GROUP, PENALTY, ROUNDS, TIMES } from './rules.js';
 import { whole } from './slosh.js';
 import { awardsFor } from './awards.js';
-import { Dealer, dice, levelsFor } from './deal.js';
+import { Dealer, dice, levelsFor, suits } from './deal.js';
 
 const LIVE = ['dare', 'pass', 'down'];
+const FORMAT = 1; // of a game that has been put away
 
 // One turn for each of these players.
 const lap = (players, round = null) => players.map((player) => ({ player, round }));
@@ -23,10 +27,12 @@ export class Game {
     this.players = players.map(({ name, cup }) => ({ name, cup, total: 0, lastHard: false, dry: false }));
     this.tell = tell;
     this.chance = chance;
-    this.dealer = new Dealer(pack.filter((d) => (d.minPlayers ?? 2) <= players.length), chance);
-    this.brewOff = false;
+    this.dealer = new Dealer(pack, chance, players.length);
+    this.tied = null;      // whoever is in the brew-off
     this.paused = null;
+    this.after = null;     // the step that a level cup leads to
     this.turn = null;
+    this.begun = 1;        // the newest round that everybody has seen the bars for
     this.lost = 0;         // millilitres gone from this cup, as far as the rules have seen
     this.slop = null;      // the one going over now
     this.handover = null;  // the last pass
@@ -38,14 +44,21 @@ export class Game {
 
   begin() {
     this.nextTurn();
+    this.startTurn();
   }
 
+  // Whoever has the cup, or is about to take it.
   get player() {
     return this.turn?.player;
   }
 
   get next() {
     return this.queue[0]?.player ?? null;
+  }
+
+  // Whose thumb goes on the pad.
+  get taker() {
+    return this.step === 'hand' ? this.player : this.next;
   }
 
   get isLast() {
@@ -57,6 +70,10 @@ export class Game {
     return this.turn.round;
   }
 
+  get brewOff() {
+    return !!this.tied;
+  }
+
   get live() {
     return !this.paused && LIVE.includes(this.step);
   }
@@ -64,6 +81,11 @@ export class Game {
   // Seconds for a top-up.
   get pouring() {
     return this.quick ? TIMES.quickPour : TIMES.pour;
+  }
+
+  // Seconds for the whole of this dare.
+  get whole() {
+    return this.quick ? TIMES.quickDare : this.dare.seconds;
   }
 
   // What this turn has cost the player so far, penalties and all.
@@ -77,14 +99,17 @@ export class Game {
     this.tell('step', step);
   }
 
-  // The cup has a new player. The bars come first if they start a new round.
-  // `shared` is their half of what was lost on the way.
+  // `shared` is this player's half of what was lost on the way to them.
   nextTurn(shared = 0) {
-    const last = this.turn?.round;
     this.turn = {
-      ...this.queue.shift(), ml: 0, extra: 0, shared, slop: 0, swapped: false, skipped: false, dodged: false, table: false,
+      ...this.queue.shift(),
+      ml: 0, extra: 0, shared, slop: 0, swapped: false, skipped: false, dodged: false, table: false,
     };
-    if (last && this.round > last) this.go('between');
+  }
+
+  // They have hold of the cup.
+  takeUp() {
+    if (this.round > this.begun) this.go('between');
     else this.startTurn();
   }
 
@@ -96,6 +121,7 @@ export class Game {
   }
 
   startTurn() {
+    this.begun = this.round;
     this.lost = 0;
     this.slop = null;
     this.step = 'pour';
@@ -115,7 +141,6 @@ export class Game {
         noHard: player.lastHard,
       });
     }
-    this.whole = this.quick ? TIMES.quickDare : this.dare.seconds;
     this.left = this.whole;
     this.tell('dare', this.dare);
   }
@@ -256,7 +281,13 @@ export class Game {
   // The next player's thumb is on the pad. What went over since the ring ran out
   // is shared between them, rounded up, so neither gains by being careless.
   take(lost) {
-    if (this.paused || this.step !== 'pass') return;
+    if (this.paused) return;
+    if (this.step === 'hand') {
+      this.tell('taken');
+      this.takeUp();
+      return;
+    }
+    if (this.step !== 'pass') return;
     const giver = this.player;
     const taker = this.next;
     const ml = Math.max(0, whole(lost) - this.turn.ml);
@@ -269,6 +300,7 @@ export class Game {
     this.endTurn();
     this.tell('taken', this.handover);
     this.nextTurn(each);
+    this.takeUp();
   }
 
   get canDodge() {
@@ -294,23 +326,28 @@ export class Game {
 
   finish() {
     this.endTurn();
+    this.go(this.settle());
+  }
+
+  // Whoever has lost the most, or a brew-off between everybody who has.
+  settle() {
     const most = Math.max(...this.players.map((p) => p.total));
     const tied = this.players.filter((p) => p.total === most);
     if (tied.length > 1) {
+      this.tied = tied;
       this.queue = lap(tied);
-      this.brewOff = true;
       this.handover = null;
-      this.go('tie');
-      return;
+      this.nextTurn();
+      return 'tie';
     }
     [this.loser] = tied;
     this.luck = this.chance();  // picks the line at the foot of the receipt
-    this.go('done');
+    return 'done';
   }
 
   // Everybody is ready for the brew-off.
   brew() {
-    if (this.step === 'tie') this.nextTurn();
+    if (!this.paused && this.step === 'tie') this.startTurn();
   }
 
   // Lowest first. Players with the same total stay in seat order.
@@ -328,15 +365,106 @@ export class Game {
     this.tell('pause', why);
   }
 
-  // Carrying on goes back through the level check if the tea was live, or was
-  // about to be.
-  resume() {
+  // Carrying on, without anybody who is `leaving`. It goes back through the level
+  // check if the tea was live, or was about to be.
+  resume(leaving = []) {
     if (!this.paused) return;
     this.paused = null;
+    if (leaving.length) this.leave(leaving);
     if (LIVE.includes(this.step)) {
       this.after = this.step;
       this.go('level');
     } else if (this.step === 'count') this.go('level');
     else this.tell('step', this.step);
+  }
+
+  // They take their score with them, and everybody else keeps theirs. If one of them
+  // had the cup, that turn counts for nothing, and the next player takes hold of it.
+  leave(leaving) {
+    const stays = (player) => !leaving.includes(player);
+    const both = ({ giver, taker }) => stays(giver) && stays(taker);
+    const players = this.players.filter(stays);
+    if (players.length < GROUP.fewest) return;
+    this.players = players;
+    this.dealer.people = players.length;
+    this.queue = this.queue.filter(({ player }) => stays(player));
+    this.tied &&= this.tied.filter(stays);
+    this.slops = this.slops.filter(({ player }) => stays(player));
+    this.handovers = this.handovers.filter(both);
+    if (this.handover && !both(this.handover)) this.handover = null;
+
+    const holding = stays(this.player);
+    // With nobody left to play, or only one of those who tied, it is over.
+    if ((this.tied && this.tied.length < 2) || (!holding && this.isLast)) {
+      this.step = this.settle();
+    } else if (!holding) {
+      this.nextTurn();
+      this.step = 'hand';
+    } else {
+      if (this.isLast && this.step === 'pass') this.step = 'down';
+      if (this.isLast && this.after === 'pass') this.after = 'down';
+      // Too few people now for this dare, so here is another.
+      const facing = ['pour', 'read', 'dare'].includes(this.step) || this.after === 'dare';
+      if (facing && !this.turn.skipped && !suits(this.dare, players.length)) {
+        if (!this.quick && this.step !== 'pour') this.step = 'read';
+        this.dealDare();
+      }
+    }
+    this.time = 0;
+  }
+
+  // The whole game in plain words and numbers, with a seat in place of each player.
+  save() {
+    const seat = (player) => this.players.indexOf(player);
+    const pass = ({ ml, each, giver, taker }) => ({ ml, each, giver: seat(giver), taker: seat(taker) });
+    const turnOf = ({ player, ...rest }) => ({ player: seat(player), ...rest });
+    const { rounds, players, begun, step, after, left, lost, dealer } = this;
+    return {
+      format: FORMAT,
+      mode: this.quick ? 'quick' : 'round',
+      rounds,
+      players: players.map((player) => ({ ...player })),
+      tied: this.tied?.map(seat) ?? null,
+      turn: turnOf(this.turn),
+      queue: this.queue.map(turnOf),
+      begun, step, after, left, lost,
+      dare: this.dare.id,
+      used: [...dealer.used],
+      last: dealer.last.id,
+      chance: this.chance.state,
+      handover: this.handover && pass(this.handover),
+      handovers: this.handovers.map(pass),
+      slops: this.slops.map(turnOf),
+    };
+  }
+
+  // Picks up a game that was put away, on hold. It throws if there is anything wrong
+  // with it. The step it had got to starts again from the beginning.
+  static load(saved, { pack, tell }) {
+    const need = (thing) => {
+      if (thing === undefined) throw new Error('This is not a game that was put away');
+      return thing;
+    };
+    need(saved.format === FORMAT || undefined);
+    const game = new Game({ ...saved, pack, tell, chance: dice(need(saved.chance)) });
+    const player = (seat) => need(game.players[seat]);
+    const dare = (id) => need(pack.find((one) => one.id === id));
+    const pass = ({ ml, each, giver, taker }) => ({ ml, each, giver: player(giver), taker: player(taker) });
+    const turnOf = (turn) => ({ ...turn, player: player(turn.player) });
+    const { players, begun, step, after, left, lost } = saved;
+    game.players.forEach((one, seat) => Object.assign(one, players[seat]));
+    Object.assign(game, {
+      begun, step: need(step), after, left, lost, time: 0, paused: 'closed',
+      tied: saved.tied?.map(player) ?? null,
+      turn: turnOf(saved.turn),
+      queue: saved.queue.map(turnOf),
+      dare: dare(saved.dare),
+      handover: saved.handover && pass(saved.handover),
+      handovers: saved.handovers.map(pass),
+      slops: saved.slops.map(turnOf),
+    });
+    game.dealer.used = new Set(saved.used);
+    game.dealer.last = dare(saved.last);
+    return game;
   }
 }

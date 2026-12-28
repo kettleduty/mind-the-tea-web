@@ -5,7 +5,7 @@ import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
-const root = fileURLToPath(new URL('../../', import.meta.url));
+const here = fileURLToPath(new URL('../../', import.meta.url));
 const KINDS = {
   '.html': 'text/html',
   '.js': 'text/javascript',
@@ -15,7 +15,7 @@ const KINDS = {
   '.png': 'image/png',
 };
 
-export const serve = () => new Promise((ready) => {
+export const serve = (root = here) => new Promise((ready) => {
   const server = http.createServer(async (request, answer) => {
     let name = decodeURIComponent(new URL(request.url, 'http://here').pathname);
     if (name.endsWith('/')) name += 'index.html';

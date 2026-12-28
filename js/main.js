@@ -31,7 +31,7 @@ const stage = new Stage(stageBox, {
 const tuner = new Tuner(find('tune'), stage, store);
 const who = new WhoIsIn(find('who'), store);
 const receipt = new Receipt(find('receipt'), sound);
-const play = new Play(find('play'), stage, store, voice, { over: gameOver, leave: () => show('who') });
+const play = new Play(find('play'), stage, store, voice, { over: gameOver, end: () => show('who'), left: (gone) => who.without(gone) });
 let mode = 'round';
 
 const say = (words) => {

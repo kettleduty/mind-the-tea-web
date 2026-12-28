@@ -15,8 +15,8 @@
 <link rel="apple-touch-icon" href="icons/180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/192.png">
 <link rel="preload" href="fonts/Caprasimo.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=e533c0ef">
-<script type="importmap">{"imports":{"./js/awards.js":"./js/awards.js?v=e533c0ef","./js/dares.js":"./js/dares.js?v=e533c0ef","./js/deal.js":"./js/deal.js?v=e533c0ef","./js/fit.js":"./js/fit.js?v=e533c0ef","./js/hold.js":"./js/hold.js?v=e533c0ef","./js/main.js":"./js/main.js?v=e533c0ef","./js/picture.js":"./js/picture.js?v=e533c0ef","./js/play.js":"./js/play.js?v=e533c0ef","./js/receipt.js":"./js/receipt.js?v=e533c0ef","./js/rules.js":"./js/rules.js?v=e533c0ef","./js/samples.js":"./js/samples.js?v=e533c0ef","./js/sense.js":"./js/sense.js?v=e533c0ef","./js/sharp.js":"./js/sharp.js?v=e533c0ef","./js/slosh.js":"./js/slosh.js?v=e533c0ef","./js/sound.js":"./js/sound.js?v=e533c0ef","./js/stage.js":"./js/stage.js?v=e533c0ef","./js/store.js":"./js/store.js?v=e533c0ef","./js/tea.js":"./js/tea.js?v=e533c0ef","./js/tune.js":"./js/tune.js?v=e533c0ef","./js/turns.js":"./js/turns.js?v=e533c0ef","./js/voice.js":"./js/voice.js?v=e533c0ef","./js/who.js":"./js/who.js?v=e533c0ef"}}</script>
+<link rel="stylesheet" href="style.css?v=9eadc9a6">
+<script type="importmap">{"imports":{"./js/awards.js":"./js/awards.js?v=9eadc9a6","./js/dares.js":"./js/dares.js?v=9eadc9a6","./js/deal.js":"./js/deal.js?v=9eadc9a6","./js/fit.js":"./js/fit.js?v=9eadc9a6","./js/hold.js":"./js/hold.js?v=9eadc9a6","./js/main.js":"./js/main.js?v=9eadc9a6","./js/picture.js":"./js/picture.js?v=9eadc9a6","./js/play.js":"./js/play.js?v=9eadc9a6","./js/receipt.js":"./js/receipt.js?v=9eadc9a6","./js/rules.js":"./js/rules.js?v=9eadc9a6","./js/samples.js":"./js/samples.js?v=9eadc9a6","./js/sense.js":"./js/sense.js?v=9eadc9a6","./js/sharp.js":"./js/sharp.js?v=9eadc9a6","./js/slosh.js":"./js/slosh.js?v=9eadc9a6","./js/sound.js":"./js/sound.js?v=9eadc9a6","./js/stage.js":"./js/stage.js?v=9eadc9a6","./js/store.js":"./js/store.js?v=9eadc9a6","./js/tea.js":"./js/tea.js?v=9eadc9a6","./js/tune.js":"./js/tune.js?v=9eadc9a6","./js/turns.js":"./js/turns.js?v=9eadc9a6","./js/voice.js":"./js/voice.js?v=9eadc9a6","./js/who.js":"./js/who.js?v=9eadc9a6"}}</script>
 </head>
 <body>
 
@@ -34,7 +34,7 @@
     <label><input type="radio" name="drink" value="coffee"><span>Coffee</span></label>
   </div>
   <p class="small">Lock the picture upright first: swipe down from the top right of the phone and tap the padlock with an arrow round it.</p>
-  <p class="small" data-is="version">Version 24</p>
+  <p class="small" data-is="version">Version 25</p>
 </main>
 
 <main id="who" class="page" hidden>
@@ -100,7 +100,7 @@
       <p class="played line" data-is="played"></p>
       <ol class="totals" data-is="totals"></ol>
       <dl class="awards" data-is="awards"></dl>
-      <div class="space line" data-is="space">
+      <div class="place line" data-is="place">
         <div class="stamp" aria-hidden="true"><b data-is="duty"></b><strong data-is="who"></strong></div>
       </div>
       <p class="nan line" data-is="nan"></p>
@@ -164,7 +164,7 @@
       <p class="here" data-is="here"></p>
       <button type="button" class="hold pill" data-is="isdown"><span data-is="label">It’s down</span></button>
       <button type="button" class="hold pill" data-is="dodge"><span data-is="label">Didn’t do it</span></button>
-      <p class="loss"><span data-is="lost"></span> <span data-is="total"></span></p>
+      <p class="loss" data-is="loss"><span data-is="lost"></span> <span data-is="total"></span></p>
       <p class="still" data-is="still"></p>
     </div>
 
@@ -177,11 +177,15 @@
       </div>
     </div>
 
+    <!-- “Change players” opens the list. Taking away a tick can be undone until “Carry on”. -->
     <div class="face middle" data-face="paused">
-      <div class="sheet">
+      <div class="sheet hold-on">
         <h2 data-is="why"></h2>
+        <ul class="scroll tap" data-is="staying"></ul>
+        <p class="small" data-is="joining"></p>
         <button type="button" class="main tap" data-is="carryon">Carry on</button>
-        <button type="button" class="second tap" data-is="endgame">End game</button>
+        <button type="button" class="second tap" data-is="change">Change players</button>
+        <button type="button" class="plain tap" data-is="endgame">End game</button>
       </div>
     </div>
 
@@ -233,6 +237,6 @@
 </dialog>
 
 <noscript><p class="page">This page needs JavaScript, because the tea is worked out on your phone.</p></noscript>
-<script type="module" src="js/main.js?v=e533c0ef"></script>
+<script type="module" src="js/main.js?v=9eadc9a6"></script>
 </body>
 </html>

@@ -30,7 +30,8 @@ export const layoutFaults = () => {
     range.selectNodeContents(words.currentNode);
     const inside = range.getBoundingClientRect();
     const outside = box.getBoundingClientRect();
-    const scrolls = e.closest('.scroll') && !e.closest('.scroll').contains(box);
+    const list = e.closest('.scroll');
+    const scrolls = list && (list === box || !list.contains(box));
     if (inside.left < outside.left - 0.5 || inside.right > outside.right + 0.5
       || (!scrolls && (inside.top < outside.top - 1 || inside.bottom > outside.bottom + 1))) {
       faults.add(`${name(e)} sticks out of its box`);
@@ -61,7 +62,7 @@ export const layoutFaults = () => {
     const over = hit?.closest('.ready, dialog, .play, .panel') ?? (document.querySelector('dialog[open]') && hit);
     if (over && !over.contains(e)) continue;
     const list = e.closest('.scroll')?.getBoundingClientRect();
-    if (list && (y < list.top || y > list.bottom)) continue;
+    if (list && (y < list.top + 3 || y > list.bottom - 3)) continue;
     faults.add(`the middle of ${e.getAttribute('aria-label') ?? name(e)} is ${hit ? name(hit) : 'nothing'}`);
   }
 

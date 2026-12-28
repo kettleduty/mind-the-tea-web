@@ -1,5 +1,6 @@
 // Short stories that random games seldom tell: tapping the receipt while it prints,
-// and somebody who keeps losing. Each says what went wrong, if anything did.
+// somebody who keeps losing, and somebody who goes home. Each says what went wrong, if
+// anything did.
 //
 //   node tests/browser/stories.mjs            all of them
 //   node tests/browser/stories.mjs FOLDER     with a picture of each new screen too
@@ -12,6 +13,8 @@ import { phone, inGame, HANDS, stop } from './phone.mjs';
 const folder = process.argv[2];
 if (folder) mkdirSync(folder, { recursive: true });
 
+const TWO = ['Nan', 'Dad'];
+const FOUR = ['Nan', 'Dan', 'Ellie', 'Mo'];
 const words = (selector) => (e => e && e.getClientRects().length ? e.innerText.replace(/\s+/g, ' ').trim() : null)(document.querySelector(selector));
 const seat = (name) => `.seats li:nth-child(${name})`;
 
@@ -32,7 +35,7 @@ async function quickGame(p, players, loser) {
 }
 
 const STORIES = {
-  'A tap while the receipt prints finishes it, and presses nothing': async (p, { check, look }) => {
+  'A tap while the receipt prints finishes it, and presses nothing': [TWO, async (p, { check, look }) => {
     await p.touch('[data-mode="quick"]');
     await p.touch('[data-is="pour"]');
     await quickGame(p, ['Nan', 'Dad'], 'Nan');
@@ -57,9 +60,9 @@ const STORIES = {
     await p.touch('[data-is="again"]');
     await p.run(100);
     check(await p.step() === 'pour', '“Play again” did nothing');
-  },
+  }],
 
-  'Dad loses two games running, and is offered an easier cup once': async (p, { check, look }) => {
+  'Dad loses two games running, and is offered an easier cup once': [TWO, async (p, { check, look }) => {
     const { evaluate, touch } = p;
     const offers = () => evaluate(() => [...document.querySelectorAll('.offer')].map((e) => (e.getClientRects().length ? e.innerText.trim() : '')).join('|'));
     const cup = () => evaluate(words, `${seat(2)} .which`);
@@ -90,13 +93,69 @@ const STORIES = {
     await p.run(4000);
     await touch('#receipt [data-go="who"]');
     check(await offers() === '|', 'an offer of something easier than a beaker');
-  },
+  }],
+
+  'Dan goes home with the cup in his hand, and Ellie takes it': [FOUR, async (p, { check, look }) => {
+    const { evaluate, touch, run, until } = p;
+    const says = (name) => evaluate(words, inGame(name));
+    const turn = async () => { await until('read'); await touch(inGame('ready'), 700); await until('pass'); };
+    await touch('[data-mode="round"]');
+    await p.hand(HANDS.steady);
+    await touch('[data-is="pour"]');
+    await turn();
+    await touch(inGame('pad'), 1100);
+    await until('read');
+    check(/^Dan, your dare/.test(await says('whose')), 'it should be Dan’s turn');
+    await touch(inGame('pause'));
+    check(await says('staying') === null, 'the list is open already');
+    await touch(inGame('change'));
+    check(await says('why') === 'Who’s still in?', `the card says ${await says('why')}`);
+    const list = () => evaluate(() => [...document.querySelectorAll('#play [data-is="staying"] input')].map((e) => (e.checked ? 'in' : 'out') + (e.disabled ? ' for good' : '')).join());
+    const tick = (n) => touch(`${inGame('staying')} li:nth-child(${n}) label`);
+    await tick(4);
+    await tick(2);
+    check(await list() === 'in for good,out,in for good,out', `with two gone, the ticks are ${await list()}`);
+    check(/^It takes two/.test(await says('joining')), 'it does not say why the last two are stuck');
+    await tick(1);
+    check(await list() === 'in for good,out,in for good,out', 'the last two could leave');
+    await tick(4);
+    check(await list() === 'in,out,in,in', `a tick put back leaves ${await list()}`);
+    await touch(inGame('carryon'));
+    await run(100);
+    check(await p.step() === 'hand', `carrying on goes to ${await p.step()}`);
+    check(await says('next') === 'Ellie' && await says('here') === 'Ellie, hold here', 'the cup should go to Ellie');
+    for (const name of ['loss', 'still', 'dodge']) check(!await says(name), `it still says ${await says(name)}`);
+    check((await p.said()).at(-1) === 'Pass to Ellie.', 'it did not call Ellie');
+    await look('hand');
+    for (const fault of await p.faults()) check(false, fault);
+    await p.hand(HANDS.jolt, [1.2, 0.4, 0.6]);
+    await run(1500);
+    await p.hand(HANDS.steady);
+    await touch(inGame('pad'), 1100);
+    await until('read');
+    check(/^Ellie, your dare/.test(await says('whose')), 'it should be Ellie’s turn');
+    check(await says('note') === null, 'something was lost on the way to Ellie');
+    // The game goes on without him, and so does the next one.
+    for (const next of ['Mo', 'Nan', 'Ellie']) {
+      await touch(inGame('ready'), 700);
+      await until('pass');
+      check(await says('next') === next, `after that comes ${await says('next')}, not ${next}`);
+      await touch(inGame('pad'), 1100);
+      if (next === 'Nan') await until('between');
+      if (next === 'Nan') check(await evaluate(() => document.querySelectorAll('#play .bars li').length) === 3, 'Dan still has a bar');
+      await until('read');
+    }
+    await touch(inGame('pause'));
+    await touch(inGame('endgame'));
+    const seats = await evaluate(() => [...document.querySelectorAll('.seats .name')].map((e) => e.value).join());
+    check(seats === 'Nan,Ellie,Mo', `“Who’s in?” still has ${seats}`);
+  }],
 };
 
 let faulty = 0;
-await Promise.all(Object.entries(STORIES).map(async ([name, tell], number) => {
+await Promise.all(Object.entries(STORIES).map(async ([name, [names, tell]], number) => {
   const faults = [];
-  const players = [{ name: 'Nan', cup: 'mug' }, { name: 'Dad', cup: 'mug' }];
+  const players = names.map((name) => ({ name, cup: 'mug' }));
   const p = await phone({ scale: folder ? 2 : 1, store: { players, played: true } });
   const look = async (screen) => { if (folder) await p.shot(path.join(folder, `${number + 1}-${screen}.png`)); };
   try {

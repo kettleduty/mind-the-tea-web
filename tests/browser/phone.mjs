@@ -6,15 +6,15 @@ import { ENGINES, stopEngines } from './engines.mjs';
 import { layoutFaults } from './layout.mjs';
 import { serve } from './server.mjs';
 
-// One website for all the phones, however many are asked for at once.
-let site = null;
+// One website for all the phones, however many are asked for at once, and one for each
+// other folder that has a page in it.
+const sites = new Map();
 
 const wait = (ms) => new Promise((ready) => { setTimeout(ready, ms); });
 
 export async function stop() {
-  const open = await site;
-  site = null;
-  open?.close();
+  for (const site of sites.values()) (await site).close();
+  sites.clear();
   await stopEngines();
 }
 
@@ -108,14 +108,15 @@ const pretend = ({ permission, sensor, iPhone, asks, store, luck }) => {
 
 export async function phone({
   engine = process.env.ENGINE ?? 'chrome',
+  folder = undefined,                         // where the page is, if it is not this one
   width = 402, height = 714, scale = 1,       // Safari's page on an iPhone 17 Pro
   permission = 'granted', sensor = true, iPhone = true, asks = iPhone,
   store = null, reduce = false, safe = null,  // safe: points under the camera, and over the home bar
   luck = 1,                                   // any whole number from 1
 } = {}) {
-  site ??= serve();
+  if (!sites.has(folder)) sites.set(folder, serve(folder));
   const { evaluate, finger, picture, errors, close } = await ENGINES[engine]({
-    url: `${(await site).url}/`, width, height, scale, reduce, safe,
+    url: `${(await sites.get(folder)).url}/`, width, height, scale, reduce, safe,
     script: `(${fastClock})();\n(${pretend})(${JSON.stringify({ permission, sensor, iPhone, asks, store, luck })});`,
   });
   // The page says which drink it is for once it is ready.

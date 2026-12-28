@@ -18,6 +18,7 @@ export const TIMES = Object.freeze({
   after: 3,          // left for “Didn’t do it” once the last cup is down
   between: 4,        // the bars between rounds
   receipt: 3,        // until the receipt has printed and the stamp has landed
+  carryOn: 3600,     // how long a game waits for you if the page closes in the middle of it
   slop: 0.4,         // a longer gap than this, and the next drop starts another slop
 });
 

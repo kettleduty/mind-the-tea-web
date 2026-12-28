@@ -113,7 +113,7 @@ export class Receipt {
     is.roll.style.height = '';
     page.dataset.at = 'stamped';
     // Down to the buttons, as long as the whole of the stamp stays in sight.
-    if (!this.calm) this.follow(Math.min(page.offsetHeight, is.paper.offsetTop + is.space.offsetTop + innerHeight));
+    if (!this.calm) this.follow(Math.min(page.offsetHeight, is.paper.offsetTop + is.place.offsetTop + innerHeight));
     setTimeout(() => sound.play('stamp'), LANDING);
     setTimeout(() => { page.dataset.at = 'done'; sound.sleep(); }, BUTTONS);
   }

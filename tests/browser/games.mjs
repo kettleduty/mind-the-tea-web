@@ -32,6 +32,8 @@ const watch = () => {
     shared: seen('note') ? words('note') : '',
     remark: seen('remark') ? words('remark') : '',
     coming: seen('coming') ? words('coming') : '',
+    canChange: seen('change'),
+    atStake: ['loss', 'still', 'dodge', 'isdown'].filter(seen),
     bars: [...find('bars').children].map((row) => [
       row.children[0].textContent, parseInt(row.children[1].textContent, 10),
       parseFloat(getComputedStyle(row.children[2], '::before').width) / row.children[2].clientWidth,
@@ -151,7 +153,6 @@ async function playOne(number, count) {
     // For the awards. Nobody can see what was lost in a pass in Quick Round.
     const dropsBefore = count.drops;
     const dry = new Set();
-    let worst = null;
     let cost = 0;     // of this turn so far
     let brewing = false;
 
@@ -161,6 +162,37 @@ async function playOne(number, count) {
     let handover = null; // who gave the cup to whom, until the share of it is known
     let bars = null;     // the totals between rounds, until that share is known too
     let round = 1;
+    const passes = [];   // every one that lost some
+    // Whoever goes home takes everything with them.
+    const goHome = async (now) => {
+      await touch(inGame('change'));
+      await run(50);
+      (await p.faults()).forEach((fault) => faults.add(fault));
+      const list = await evaluate(() => [...document.querySelectorAll('#play [data-is="staying"] li')].map((e) => [...e.querySelectorAll('span, b')].map((one) => one.textContent)));
+      check(list.map(([name]) => name).join() === names.join(), `the list has ${list}, not ${names}`);
+      const holder = now.whose.split(', your')[0].trim();
+      const going = names.filter(() => chance() < 0.35).slice(0, names.length - 2);
+      if (chance() < 0.4 && !going.includes(holder)) going.splice(0, 1, holder);
+      for (const name of going) {
+        const at = names.indexOf(name) + 1;
+        await evaluate((at) => document.querySelector(`#play [data-is="staying"] li:nth-child(${at})`).scrollIntoView({ block: 'nearest' }), at);
+        await touch(`${inGame('staying')} li:nth-child(${at}) label`);
+      }
+      await touch(inGame('carryon'));
+      for (const name of going) {
+        names.splice(names.indexOf(name), 1);
+        delete score[name];
+        dry.delete(name);
+        count.gone++;
+      }
+      await run(50);
+      const { step, next } = await evaluate(watch);
+      if (going.includes(holder)) {
+        cost = 0;
+        check(['hand', 'tie', 'menu'].includes(step), `${holder} has gone, and the step is ${step}`);
+        check(step !== 'hand' || names.some((name) => name.replace(/\s/g, '') === next.replace(/\s/g, '')), `the cup goes to ${next}`);
+      } else if (going.length) check(step !== 'hand', 'the cup was taken off somebody who stayed');
+    };
     for (let clock = 0; clock < 1500; clock += 0.2) {
       await run(200);
       const now = await evaluate(watch);
@@ -178,13 +210,21 @@ async function playOne(number, count) {
         count.pauses++;
         await run(600);
         await hand(HANDS.steady);
-        await touch(inGame('carryon'));
+        check(now.canChange === names.length > 2, `${names.length} players, and “Change players” is ${now.canChange ? 'there' : 'not there'}`);
+        if (now.canChange && chance() < 0.5) await goHome(now);
+        else await touch(inGame('carryon'));
+      } else if (now.step === 'hand') {
+        // Nothing is at stake until the next player has it.
+        if (chance() < 0.5) { await jolt(2, 0.4); await run(600); await hand(HANDS.steady); }
+        check(!now.atStake.length, `nobody has it, and it shows ${now.atStake}`);
+        await touch(inGame('pad'), 1100);
+        check((await p.step()) !== 'hand', 'taking the cup did nothing');
       } else if (now.step === 'between') {
         count.bars++;
         round += 1;
         bars = now.bars;
         check(now.coming === `Round ${round} of ${rounds}`, `the bars say ${now.coming}, not round ${round} of ${rounds}`);
-        check(bars.length === size, `${bars.length} bars for ${size} players`);
+        check(bars.length === names.length, `${bars.length} bars for ${names.length} players`);
         check(bars.every(([, ml], i) => !i || ml >= bars[i - 1][1]), 'the bars are out of order');
         const most = bars.at(-1)[1] || 1;
         check(bars.every(([, ml, long]) => Math.abs(long - ml / most) < 0.02), 'a bar is the wrong length');
@@ -206,7 +246,7 @@ async function playOne(number, count) {
         const [, ml, each] = (/pass: (\d+)\sml, (\d+)\sml each/.exec(now.shared) ?? [0, 0, 0]).map(Number);
         if (handover) {
           for (const name of handover) score[name] += each;
-          if (ml > (worst?.ml ?? 0)) worst = { names: handover, ml };
+          if (ml) passes.push({ names: handover, ml });
           if (!cost && !each && !brewing) dry.add(handover[0]);
           cost = each;
         }
@@ -216,8 +256,8 @@ async function playOne(number, count) {
         const luck = careful ? 1 : chance();
         if (luck < 0.15 && now.canSwap) await press('swap');
         else if (luck < 0.22 && now.canSkip) await press('skip');
-        else if (luck < 0.27) await touch(inGame('pause'));
-        else if (luck < 0.4) {
+        else if (luck < 0.3) await touch(inGame('pause'));
+        else if (luck < 0.42) {
           await touch(inGame('ready'), 250);
           check((await p.step()) === 'read', 'a short press counted');
         } else await touch(inGame('ready'), 700);
@@ -263,7 +303,7 @@ async function playOne(number, count) {
     (await p.faults()).forEach((fault) => faults.add(fault));
     const { at, list, bold, awards, result, who, game, nan } = await evaluate(readReceipt);
     check(at === 'done', `the receipt is still at ${at}`);
-    check(list.length === size, `${list.length} rows for ${size} players`);
+    check(list.length === names.length, `${list.length} rows for ${names.length} players`);
     check(list.every(([, ml], i) => !i || ml >= list[i - 1][1]), 'the list is out of order');
     check(list.at(-1)[1] > list.at(-2)[1], 'a tie got through');
     // Quick Round never shows what was lost in a pass, so only The Round adds up.
@@ -276,13 +316,14 @@ async function playOne(number, count) {
 
     // The awards, worked out from what was on the screen during the game.
     const steady = list.filter(([, ml]) => ml === list[0][1]).map(([name]) => name);
-    const slops = await evaluate(() => window.slops);
-    const biggest = slops.reduce((most, one) => (one[1] > (most?.[1] ?? 0) ? one : most), null);
+    const most = (all, ml) => all.reduce((best, one) => (ml(one) > (best ? ml(best) : 0) ? one : best), null);
+    const biggest = most((await evaluate(() => window.slops)).filter(([name]) => names.includes(name)), ([, ml]) => ml);
+    const worst = most(passes.filter((pass) => pass.names.every((name) => names.includes(name))), ({ ml }) => ml);
     const due = [];
     if (steady.length < 3) due.push(['steadiest', steady, null]);
     if (worst) due.push(['handover', worst.names, worst.ml]);
     if (biggest) due.push(['slop', [biggest[0]], biggest[1]]);
-    if (dry.size && dry.size < size && (rounds > 1 || steady.length > 2)) due.push(['dry', list.map(([name]) => name).filter((name) => dry.has(name)), null]);
+    if (dry.size && dry.size < names.length && (rounds > 1 || steady.length > 2)) due.push(['dry', list.map(([name]) => name).filter((name) => dry.has(name)), null]);
     const same = ([kind, names, ml], other) => kind === other?.[0] && names.join() === other[1].join() && (ml ?? other[2]) === other[2];
     const seen = quick ? awards.filter(([kind]) => ['steadiest', 'slop'].includes(kind)) : awards;
     const expected = quick ? due.filter(([kind]) => kind !== 'dry') : due.slice(0, 3);
@@ -317,7 +358,7 @@ async function playOne(number, count) {
   return faults.size > 0;
 }
 
-const count = { games: 0, turns: 0, presses: 0, pauses: 0, drops: 0, tables: 0, brewOffs: 0, bars: 0, again: 0 };
+const count = { games: 0, turns: 0, presses: 0, pauses: 0, gone: 0, drops: 0, tables: 0, brewOffs: 0, bars: 0, again: 0 };
 let faulty = 0;
 for (let number = first; number < first + many; number++) {
   if (await playOne(number, count)) faulty++;

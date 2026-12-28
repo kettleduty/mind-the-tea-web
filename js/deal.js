@@ -1,17 +1,19 @@
 // Deals the dares, and holds the game's one source of chance.
 
-import { LEVELS } from './rules.js';
+import { GROUP, LEVELS } from './rules.js';
 
-// Chance that can be played back: the same seed gives the same game.
+// Chance that can be played back: the same seed gives the same game. `state` is where
+// it has got to, and dice that start from there carry on from there.
 export function dice(seed = (Math.random() * 2 ** 32) >>> 0) {
   let a = seed >>> 0;
-  return () => {
+  const roll = () => {
     a = (a + 0x6d2b79f5) >>> 0;
     let t = a;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
   };
+  return Object.defineProperty(roll, 'state', { get: () => a });
 }
 
 // How hard the dares in a round may be.
@@ -21,11 +23,19 @@ export function levelsFor(round, rounds) {
   return round === rounds ? LEVELS.last : LEVELS.middle;
 }
 
+// Some dares need more than two people.
+export const suits = (dare, people) => (dare.minPlayers ?? GROUP.fewest) <= people;
+
 export class Dealer {
-  constructor(pack, chance) {
-    this.pack = pack;
+  constructor(dares, chance, people = GROUP.most) {
+    this.dares = dares;
     this.chance = chance;
+    this.people = people;
     this.used = new Set();
+  }
+
+  get pack() {
+    return this.dares.filter((dare) => suits(dare, this.people));
   }
 
   // No dare comes back until the pack has run out. If nothing left fits the

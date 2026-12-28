@@ -36,10 +36,11 @@ Those need nothing but Node. The ones in `tests/browser/` open the real page on 
 node tests/browser/games.mjs 1 12
 node tests/browser/stories.mjs
 node tests/browser/screens.mjs a-folder 402x714 round tea
+node tests/browser/changed.mjs 402x714 round tea
 node tests/browser/phone-tests.mjs
 ```
 
-The first plays random games and keeps its own score. The second acts out things that random games seldom do, such as losing twice running. The third takes a picture of every screen. It and the first also check that nothing overlaps, is cut off or is out of line. The last acts out the tests that people do by hand: still on a table, a shove, a tip, and changing hands.
+The first plays random games and keeps its own score. The second acts out things that random games seldom do, such as losing twice running. The third takes a picture of every screen. It and the first also check that nothing overlaps, is cut off or is out of line. The fourth lists whatever looks different from the last commit on any screen, so that nothing changes by accident. The last acts out the tests that people do by hand: still on a table, a shove, a tip, and changing hands.
 
 Safari does not set a page out exactly as Chromium does. On Linux, all of these can run in WebKit too, which is the engine inside Safari:
 
