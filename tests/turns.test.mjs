@@ -56,6 +56,15 @@ const play = (game, { spill = () => [0, 0], act = () => {}, limit = 200000 } = {
   return turns;
 };
 
+// Moves on to a step, with a level cup and nothing lost.
+const until = (game, step, feel = {}) => {
+  for (let i = 0; i < 6000 && game.step !== step; i++) {
+    if (game.step === 'read') game.ready();
+    else game.tick(1 / 60, { level: true, ...feel });
+  }
+  assert.equal(game.step, step);
+};
+
 test('every size of group finishes every kind of game, and the sums add up', () => {
   for (const mode of ['quick', 'round']) {
     for (let n = 2; n <= 10; n++) {
@@ -95,6 +104,73 @@ test('one turn goes through every step in order', () => {
   assert.equal(game.loser.name, 'Milk');
 });
 
+test('the bars come up before each new round, once the pass has been settled', () => {
+  const seen = [];
+  const { game, log } = make({ players: group(3), rounds: 3 });
+  play(game, {
+    spill: (t) => [t + 1, 4],
+    act: (g) => {
+      if (g.step === 'between' && seen.at(-1)?.[0] !== g.round) {
+        seen.push([g.round, g.player.name, g.live, g.standings.map((p) => p.total)]);
+      }
+    },
+  });
+  // The dares cost 1, 2 and 3, then 4, 5 and 6. Everybody takes the cup and gives it
+  // away once a round, and pays 2 each time. The last pass of the round counts already.
+  assert.deepEqual(seen, [
+    [2, 'Milk', false, [1 + 4, 2 + 4, 3 + 4]],
+    [3, 'Milk', false, [5 + 4 + 4, 6 + 5 + 4, 7 + 6 + 4]],
+  ]);
+  const steps = log.filter(([what]) => what === 'step').map(([, step]) => step);
+  assert.equal(steps.filter((step) => step === 'between').length, 2);
+  steps.forEach((step, i) => {
+    if (step === 'between') assert.deepEqual([steps[i - 1], steps[i + 1]], ['pass', 'pour']);
+  });
+});
+
+test('the bars move on after four seconds or at a tap, and wait while the game is on hold', () => {
+  const bars = () => {
+    const { game } = make({ players: group(2), rounds: 3 });
+    until(game, 'pass');
+    game.take(0);
+    until(game, 'pass');
+    game.take(3);
+    assert.equal(game.step, 'between');
+    return game;
+  };
+  const waiting = bars();
+  for (let i = 0; i < 60 * TIMES.between - 1; i++) waiting.tick(1 / 60, { lost: 50 });
+  assert.equal(waiting.step, 'between');
+  for (let i = 0; i < 2; i++) waiting.tick(1 / 60);
+  assert.equal(waiting.step, 'pour');
+  assert.deepEqual(waiting.players.map((p) => p.total), [2, 2]);
+
+  const tapped = bars();
+  tapped.moveOn();
+  assert.equal(tapped.step, 'pour');
+  tapped.moveOn();
+  assert.equal(tapped.step, 'pour');
+
+  const paused = bars();
+  paused.pause();
+  paused.moveOn();
+  for (let i = 0; i < 600; i++) paused.tick(1 / 60);
+  assert.equal(paused.step, 'between');
+  paused.resume();
+  assert.equal(paused.step, 'between');
+  paused.moveOn();
+  assert.equal(paused.step, 'pour');
+});
+
+test('there are no bars in Quick Round, in a game of one round, or in a brew-off', () => {
+  for (const options of [{ mode: 'quick' }, { rounds: 1 }]) {
+    const { game, log } = make({ players: group(3), ...options });
+    play(game, { spill: (t) => [t < 4 ? 0 : t, 0] });
+    assert.equal(game.brewOff, true);
+    assert.ok(!log.some(([what, step]) => what === 'step' && step === 'between'));
+  }
+});
+
 test('Quick Round has no Ready and no 3, 2, 1, and each dare lasts five seconds', () => {
   const { game, log } = make({ mode: 'quick', players: group(3) });
   play(game, { spill: (t) => [t * 2, 0] });
@@ -118,15 +194,6 @@ test('Quick Round waits for a level cup, however long that takes', () => {
   game.tick(1 / 60, { level: true });
   assert.equal(game.step, 'dare');
 });
-
-// Moves on to a step, with a level cup and nothing lost.
-const until = (game, step, feel = {}) => {
-  for (let i = 0; i < 6000 && game.step !== step; i++) {
-    if (game.step === 'read') game.ready();
-    else game.tick(1 / 60, { level: true, ...feel });
-  }
-  assert.equal(game.step, step);
-};
 
 test('tea lost in the pass is shared equally, in whole millilitres', () => {
   for (const [lost, each] of [[0, 0], [0.02, 0], [0.4, 1], [1, 1], [5, 3], [6, 3], [7.4, 4]]) {

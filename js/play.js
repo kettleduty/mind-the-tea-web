@@ -37,6 +37,7 @@ export class Play {
     is.carryon.addEventListener('click', () => { stage.sound.wake(); this.game.resume(); this.show(); });
     is.endgame.addEventListener('click', () => { this.end(); leave(); });
     is.brew.addEventListener('click', () => this.game.brew());
+    is.moveon.addEventListener('click', () => this.game.moveOn());
 
     // A call, a locked phone or another app: freeze at once.
     const away = () => { if (this.game) this.game.pause(); };
@@ -148,6 +149,7 @@ export class Play {
     const faces = {
       dare: card || levelling,
       pass: passing,
+      between: step === 'between',
       paused: !!paused,
       tie: step === 'tie',
     };
@@ -205,8 +207,9 @@ export class Play {
 
     const { drink } = this.store;
     is.why.textContent = paused === 'dropped' ? 'Let’s pick that up. Everyone all right?' : `${capital(drink)}’s on hold.`;
+    if (faces.between && !paused) this.bars();
     if (step === 'tie') {
-      const tied = game.order.map((i) => game.players[i]);
+      const tied = game.queue.map(({ player }) => player);
       const all = tied.length === game.players.length && tied.length > 2 ? 'Everyone' : list(tied.map((p) => p.name));
       is.tied.textContent = `${all} tied on ${amount(tied[0].total)}. One more dare each. ${tied[0].name} goes first.`;
       is.brew.textContent = `Pour the ${drink}`;
@@ -214,6 +217,24 @@ export class Play {
     this.fact = {};
     this.numbers();
     this.clear();
+  }
+
+  // How everybody is doing, before a new round. The shortest bar comes first.
+  bars() {
+    const { game, is } = this;
+    const { standings } = game;
+    const most = standings.at(-1).total;
+    is.coming.textContent = `Round ${game.round} of ${game.rounds}`;
+    is.bars.replaceChildren(...standings.map(({ name, total }) => {
+      const row = document.createElement('li');
+      const [who, ml, bar] = ['span', 'b', 'i'].map((kind) => document.createElement(kind));
+      who.textContent = name;
+      ml.textContent = amount(total);
+      bar.style.setProperty('--long', most ? total / most : 0);
+      row.append(who, ml, bar);
+      return row;
+    }));
+    this.squeeze(is.betweenface);
   }
 
   // On a small phone, or with long words, make things smaller until they fit.

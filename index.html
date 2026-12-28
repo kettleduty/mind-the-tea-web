@@ -15,8 +15,8 @@
 <link rel="apple-touch-icon" href="icons/180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/192.png">
 <link rel="preload" href="fonts/Caprasimo.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=a0b0713b">
-<script type="importmap">{"imports":{"./js/dares.js":"./js/dares.js?v=a0b0713b","./js/deal.js":"./js/deal.js?v=a0b0713b","./js/fit.js":"./js/fit.js?v=a0b0713b","./js/hold.js":"./js/hold.js?v=a0b0713b","./js/main.js":"./js/main.js?v=a0b0713b","./js/picture.js":"./js/picture.js?v=a0b0713b","./js/play.js":"./js/play.js?v=a0b0713b","./js/rules.js":"./js/rules.js?v=a0b0713b","./js/samples.js":"./js/samples.js?v=a0b0713b","./js/sense.js":"./js/sense.js?v=a0b0713b","./js/sharp.js":"./js/sharp.js?v=a0b0713b","./js/slosh.js":"./js/slosh.js?v=a0b0713b","./js/sound.js":"./js/sound.js?v=a0b0713b","./js/stage.js":"./js/stage.js?v=a0b0713b","./js/store.js":"./js/store.js?v=a0b0713b","./js/tea.js":"./js/tea.js?v=a0b0713b","./js/tune.js":"./js/tune.js?v=a0b0713b","./js/turns.js":"./js/turns.js?v=a0b0713b","./js/voice.js":"./js/voice.js?v=a0b0713b","./js/who.js":"./js/who.js?v=a0b0713b"}}</script>
+<link rel="stylesheet" href="style.css?v=5a92b324">
+<script type="importmap">{"imports":{"./js/dares.js":"./js/dares.js?v=5a92b324","./js/deal.js":"./js/deal.js?v=5a92b324","./js/fit.js":"./js/fit.js?v=5a92b324","./js/hold.js":"./js/hold.js?v=5a92b324","./js/main.js":"./js/main.js?v=5a92b324","./js/picture.js":"./js/picture.js?v=5a92b324","./js/play.js":"./js/play.js?v=5a92b324","./js/rules.js":"./js/rules.js?v=5a92b324","./js/samples.js":"./js/samples.js?v=5a92b324","./js/sense.js":"./js/sense.js?v=5a92b324","./js/sharp.js":"./js/sharp.js?v=5a92b324","./js/slosh.js":"./js/slosh.js?v=5a92b324","./js/sound.js":"./js/sound.js?v=5a92b324","./js/stage.js":"./js/stage.js?v=5a92b324","./js/store.js":"./js/store.js?v=5a92b324","./js/tea.js":"./js/tea.js?v=5a92b324","./js/tune.js":"./js/tune.js?v=5a92b324","./js/turns.js":"./js/turns.js?v=5a92b324","./js/voice.js":"./js/voice.js?v=5a92b324","./js/who.js":"./js/who.js?v=5a92b324"}}</script>
 </head>
 <body>
 
@@ -34,7 +34,7 @@
     <label><input type="radio" name="drink" value="coffee"><span>Coffee</span></label>
   </div>
   <p class="small">Lock the picture upright first: swipe down from the top right of the phone and tap the padlock with an arrow round it.</p>
-  <p class="small" data-is="version">Version 21</p>
+  <p class="small" data-is="version">Version 22</p>
 </main>
 
 <main id="who" class="page" hidden>
@@ -154,6 +154,15 @@
       <p class="still" data-is="still"></p>
     </div>
 
+    <!-- A tap anywhere moves on, so the button lies behind the card and fills the screen. -->
+    <div class="face middle" data-face="between" data-is="betweenface">
+      <button type="button" class="anywhere tap" data-is="moveon" aria-label="Carry on"></button>
+      <div class="sheet bars">
+        <h2 data-is="coming"></h2>
+        <ol data-is="bars"></ol>
+      </div>
+    </div>
+
     <div class="face middle" data-face="paused">
       <div class="sheet">
         <h2 data-is="why"></h2>
@@ -210,6 +219,6 @@
 </dialog>
 
 <noscript><p class="page">This page needs JavaScript, because the tea is worked out on your phone.</p></noscript>
-<script type="module" src="js/main.js?v=a0b0713b"></script>
+<script type="module" src="js/main.js?v=5a92b324"></script>
 </body>
 </html>

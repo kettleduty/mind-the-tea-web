@@ -2,14 +2,18 @@
 // can be played by a test. Every number is in rules.js.
 //
 // A turn goes: pour, read, level, count, dare, pass. The tea is live in the dare
-// and the pass. Taking hold of the cup ends one turn and starts the next. After
-// the very last dare comes "down" (still live) and then "after" (not live).
+// and the pass. Taking hold of the cup ends one turn and starts the next, after a
+// look at the bars ("between") if that is also a new round. After the very last
+// dare comes "down" (still live) and then "after" (not live).
 
 import { COUNT_FROM, PENALTY, ROUNDS, TIMES } from './rules.js';
 import { whole } from './slosh.js';
 import { Dealer, dice, levelsFor } from './deal.js';
 
 const LIVE = ['dare', 'pass', 'down'];
+
+// One turn for each of these players.
+const lap = (players, round = null) => players.map((player) => ({ player, round }));
 
 export class Game {
   constructor({ mode, players, rounds = ROUNDS.usual, pack, chance = dice(), tell = () => {} }) {
@@ -21,29 +25,30 @@ export class Game {
     this.brewOff = false;
     this.paused = null;
     this.handover = null;
-    const lap = this.players.map((_, i) => i);
-    this.order = Array.from({ length: this.rounds }, () => lap).flat();
-    this.at = 0;
+    this.turn = null;
+    // The turns that come after this one.
+    this.queue = Array.from({ length: this.rounds }, (_, i) => lap(this.players, i + 1)).flat();
   }
 
   begin() {
-    this.startTurn();
+    this.nextTurn();
   }
 
   get player() {
-    return this.players[this.order[this.at]];
+    return this.turn?.player;
   }
 
   get next() {
-    return this.isLast ? null : this.players[this.order[this.at + 1]];
+    return this.queue[0]?.player ?? null;
   }
 
   get isLast() {
-    return this.at === this.order.length - 1;
+    return !this.queue.length;
   }
 
+  // From 1. A brew-off has none.
   get round() {
-    return this.brewOff ? null : Math.floor(this.at / this.players.length) + 1;
+    return this.turn.round;
   }
 
   get live() {
@@ -66,8 +71,15 @@ export class Game {
     this.tell('step', step);
   }
 
+  // The cup has a new player. The bars come first if they start a new round.
+  nextTurn() {
+    const last = this.turn?.round;
+    this.turn = { ...this.queue.shift(), ml: 0, extra: 0, swapped: false, skipped: false, dodged: false, table: false };
+    if (last && this.round > last) this.go('between');
+    else this.startTurn();
+  }
+
   startTurn() {
-    this.turn = { ml: 0, extra: 0, swapped: false, skipped: false, dodged: false, table: false };
     this.step = 'pour';
     this.time = 0;
     this.tell('pour', { cup: this.player.cup, seconds: this.pouring });
@@ -146,8 +158,16 @@ export class Game {
       case 'after':
         if (this.time >= TIMES.after) this.finish();
         break;
+      case 'between':
+        if (this.time >= TIMES.between) this.startTurn();
+        break;
       default:
     }
+  }
+
+  // Everybody has seen the bars.
+  moveOn() {
+    if (!this.paused && this.step === 'between') this.startTurn();
   }
 
   goLive(step) {
@@ -206,8 +226,7 @@ export class Game {
     taker.total += each;
     this.handover = { ml, each, giver, taker };
     this.tell('taken', this.handover);
-    this.at += 1;
-    this.startTurn();
+    this.nextTurn();
   }
 
   get canDodge() {
@@ -233,22 +252,21 @@ export class Game {
 
   finish() {
     const most = Math.max(...this.players.map((p) => p.total));
-    const tied = this.players.flatMap((p, i) => (p.total === most ? [i] : []));
+    const tied = this.players.filter((p) => p.total === most);
     if (tied.length > 1) {
-      this.order = tied;
-      this.at = 0;
+      this.queue = lap(tied);
       this.brewOff = true;
       this.handover = null;
       this.go('tie');
       return;
     }
-    this.loser = this.players[tied[0]];
+    [this.loser] = tied;
     this.go('done');
   }
 
   // Everybody is ready for the brew-off.
   brew() {
-    if (this.step === 'tie') this.startTurn();
+    if (this.step === 'tie') this.nextTurn();
   }
 
   // Lowest first. Players with the same total stay in seat order.

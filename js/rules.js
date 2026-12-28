@@ -16,6 +16,7 @@ export const TIMES = Object.freeze({
   down: 1,           // flat and still, before the last cup counts as put down
   stuck: 8,          // until “It’s down” offers to do that instead
   after: 3,          // left for “Didn’t do it” once the last cup is down
+  between: 4,        // the bars between rounds
 });
 
 // Millilitres.

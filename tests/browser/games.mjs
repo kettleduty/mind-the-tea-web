@@ -30,6 +30,11 @@ const watch = () => {
     next: seen('next') ? words('next') : null,
     shared: seen('note') ? words('note') : '',
     remark: seen('remark') ? words('remark') : '',
+    coming: seen('coming') ? words('coming') : '',
+    bars: [...find('bars').children].map((row) => [
+      row.children[0].textContent, parseInt(row.children[1].textContent, 10),
+      parseFloat(getComputedStyle(row.children[2], '::before').width) / row.children[2].clientWidth,
+    ]),
     all: document.getElementById('play').innerText,
   };
 };
@@ -39,7 +44,9 @@ async function playOne(number, count) {
   const pick = (list) => list[Math.floor(chance() * list.length)];
   const quick = number % 2 === 1;
   const size = 2 + (number % 9);
-  const rounds = quick || size > 5 ? 1 : pick([1, 3]);
+  const rounds = quick || size > 6 ? 1 : pick([1, 3, 3]);
+  // Now and then nobody loses a drop, so that everybody ties.
+  let careful = chance() < 0.25;
   const [width, height] = SCREENS[number % SCREENS.length];
   const drink = pick(['tea', 'coffee']);
   const p = await phone({
@@ -109,6 +116,8 @@ async function playOne(number, count) {
     let planned = false;
     let ended = false;
     let handover = null; // who gave the cup to whom, until the share of it is known
+    let bars = null;     // the totals between rounds, until that share is known too
+    let round = 1;
     for (let clock = 0; clock < 1500; clock += 0.2) {
       await run(200);
       const now = await evaluate(watch);
@@ -127,15 +136,34 @@ async function playOne(number, count) {
         await run(600);
         await hand(HANDS.steady);
         await touch(inGame('carryon'));
+      } else if (now.step === 'between') {
+        count.bars++;
+        round += 1;
+        bars = now.bars;
+        check(now.coming === `Round ${round} of ${rounds}`, `the bars say ${now.coming}, not round ${round} of ${rounds}`);
+        check(bars.length === size, `${bars.length} bars for ${size} players`);
+        check(bars.every(([, ml], i) => !i || ml >= bars[i - 1][1]), 'the bars are out of order');
+        const most = bars.at(-1)[1] || 1;
+        check(bars.every(([, ml, long]) => Math.abs(long - ml / most) < 0.02), 'a bar is the wrong length');
+        if (chance() < 0.5) await touch(inGame('moveon'));
+        else {
+          await run(3400);
+          check((await p.step()) === 'between', 'the bars went too soon');
+          await run(700);
+        }
+        check((await p.step()) === 'pour', 'the bars did not go');
       } else if (now.step === 'tie') {
         count.brewOffs++;
+        careful = false;
         ended = false;
         await touch(inGame('brew'));
       } else if (now.step === 'read') {
         const each = /, (\d+)\sml each/.exec(now.shared);
         if (each && handover) for (const name of handover) score[name] += Number(each[1]);
         handover = null;
-        const luck = chance();
+        for (const [name, ml] of bars ?? []) check(score[name] === ml, `${name}: the bar says ${ml}, the turns add up to ${score[name]}`);
+        bars = null;
+        const luck = careful ? 1 : chance();
         if (luck < 0.15 && now.canSwap) await press('swap');
         else if (luck < 0.22 && now.canSkip) await press('skip');
         else if (luck < 0.27) await touch(inGame('pause'));
@@ -145,10 +173,10 @@ async function playOne(number, count) {
         } else await touch(inGame('ready'), 700);
       } else if (now.step === 'dare' && !planned) {
         planned = true;
-        await misbehave(pick(PLANS), now);
+        await misbehave(careful ? 'steady' : pick(PLANS), now);
       } else if (now.step === 'pass') {
-        if (chance() < 0.1 && now.canDodge) await press('dodge');
-        if (chance() < 0.25) {
+        if (chance() < 0.1 && now.canDodge && !careful) await press('dodge');
+        if (chance() < 0.25 && !careful) {
           await jolt(1, 0.3);
           await run(500);
           await hand(HANDS.steady);
@@ -164,7 +192,7 @@ async function playOne(number, count) {
         check((await p.step()) !== 'pass', 'holding the pad for 1.1 s did nothing');
       } else if (now.step === 'down') {
         await run(700);
-        if (chance() < 0.2 && now.canDodge) await press('dodge');
+        if (chance() < 0.2 && now.canDodge && !careful) await press('dodge');
         await hand(HANDS.table);
         await run(1300);
       } else if (now.step === 'after' && !ended) {
@@ -199,7 +227,7 @@ async function playOne(number, count) {
   return faults.size > 0;
 }
 
-const count = { games: 0, turns: 0, presses: 0, pauses: 0, drops: 0, tables: 0, brewOffs: 0 };
+const count = { games: 0, turns: 0, presses: 0, pauses: 0, drops: 0, tables: 0, brewOffs: 0, bars: 0 };
 let faulty = 0;
 for (let number = first; number < first + many; number++) {
   if (await playOne(number, count)) faulty++;

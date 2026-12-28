@@ -1,6 +1,10 @@
 // Goes to every screen there is, the same way each time, and calls `look` at each
-// one with its name. "round" goes through the menus and a game with three long
-// names. "quick" plays Quick Round with ten players, a drop and a brew-off.
+// one with its name.
+//
+//   round   the menus, and one round with three long names
+//   quick   Quick Round with ten players, a drop and a brew-off
+//   four    three rounds with four players, as in most games
+//   ten     the same with ten long names, which are the hardest to fit
 
 import { inGame, HANDS } from './phone.mjs';
 
@@ -8,8 +12,15 @@ const THREE = [{ name: 'Two Sugars', cup: 'china' }, { name: 'Dad', cup: 'mug' }
 const TEN = ['Bartholomew Jo', 'Bartholomew Jo', 'WWWWWWWWWWWWWW', 'Jo', 'Christopher', 'Nan & Grandad', 'Élodie Müller', 'Two Sugars', 'Dad', 'iiiiiiiiiiiiii']
   .map((name, i) => ({ name, cup: ['beaker', 'mug', 'china'][i % 3] }));
 
-export const lineUp = (mode) => (mode === 'quick'
-  ? { players: TEN, rounds: 3, played: true } : { players: THREE, rounds: 1 });
+const FOUR = [{ name: 'Nan', cup: 'china' }, { name: 'Dan', cup: 'mug' }, { name: 'Ellie', cup: 'beaker' }, { name: 'Mo', cup: 'mug' }];
+
+export const TOURS = ['round', 'quick', 'four', 'ten'];
+export const lineUp = (mode) => ({
+  round: { players: THREE, rounds: 1 },
+  quick: { players: TEN, rounds: 3, played: true },
+  four: { players: FOUR, rounds: 3, played: true },
+  ten: { players: TEN, rounds: 3, played: true },
+}[mode]);
 
 export async function tour(p, mode, look) {
   const { evaluate, run, hand, touch, until } = p;
@@ -106,6 +117,33 @@ export async function tour(p, mode, look) {
     }
   };
 
+  // One turn with nothing to look at, losing a little or a lot on the way.
+  const turn = async (size) => {
+    await until('read');
+    await touch(inGame('ready'), 700);
+    await until('dare');
+    if (size) { await jolt(size, size / 2, 300); await hand(HANDS.steady); }
+    const ends = await evaluate(() => performance.now()) + 20000;
+    while (!['pass', 'down'].includes(await p.step()) && await evaluate(() => performance.now()) < ends) await run(200);
+  };
+
+  const long = async () => {
+    const { length } = lineUp(mode).players;
+    for (let n = 0; n < length; n++) {
+      await turn([0.1, 0.5, 0, 0.32][n % 4]);
+      await touch(inGame('pad'), 1100);
+    }
+    await until('between');
+    await look('bars');
+    await open(inGame('moveon'));
+    if (mode === 'ten') return;
+    for (let n = 0; n < length; n++) { await turn([0, 0.4, 0.3, 0.2][n]); await touch(inGame('pad'), 1100); }
+    await until('between');
+    await look('bars');
+    for (let n = 0; n < length - 1; n++) { await turn([0.2, 0.45, 0, 0.3][n]); await touch(inGame('pad'), 1100); }
+    await turn(0.25);
+  };
+
   const ending = async () => {
     await until('down');
     await run(500);
@@ -120,13 +158,14 @@ export async function tour(p, mode, look) {
   };
 
   if (mode === 'round') await menus();
-  await open(`[data-mode="${mode}"]`);
+  await open(`[data-mode="${mode === 'quick' ? 'quick' : 'round'}"]`);
   await look('who');
   await hand(HANDS.steady);
   await touch('[data-is="pour"]');
   await run(700);
   await look('pour');
-  await (mode === 'quick' ? quick() : round());
+  await { round, quick, four: long, ten: long }[mode]();
+  if (mode === 'ten') return;
   await ending();
   if (mode === 'quick') {
     await until('tie');

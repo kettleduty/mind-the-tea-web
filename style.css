@@ -320,6 +320,17 @@ dialog form { display: flex; }
 .sheet { display: grid; gap: 14px; width: 100%; padding: 24px 20px 20px; border-radius: 22px; color: var(--ink); background: var(--card); pointer-events: auto; box-shadow: 0 3px 0 rgb(60 25 5 / 45%); }
 .sheet h2 { font-size: 34px; }
 
+/* Between rounds: a bar for each player, in a groove as long as the longest one. */
+.anywhere { position: absolute; inset: 0; border: 0; background: none; }
+.bars { position: relative; gap: calc(16px * var(--part)); pointer-events: none; }
+.bars h2 { font-size: calc(34px * var(--part)); }
+.bars ol { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(13px * var(--part)); }
+.bars li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: calc(5px * var(--part)) 12px; font-size: calc(28px * var(--part)); font-weight: 700; line-height: 1.1; text-align: left; }
+.bars span { overflow-wrap: anywhere; }
+.bars b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bars i { grid-column: 1 / -1; height: calc(14px * var(--part)); border-radius: 7px; background: #e9e3d3; }
+.bars i::before { content: ""; display: block; width: calc(100% * var(--long)); height: 100%; border-radius: inherit; background: var(--table); }
+
 /* The tuning panel */
 
 .panel {
