@@ -126,7 +126,7 @@ export async function phone({
   const step = () => evaluate(() => (
     document.getElementById('stage').hidden ? 'menu' : document.getElementById('play').dataset.step));
   return {
-    evaluate, errors, run, step,
+    evaluate, errors, run, step, finger,
     // How the phone is held: a function of the seconds since now, and any data it
     // needs, that gives { pull, own, spin } in g and in degrees a second.
     hand: (how, data) => evaluate(([how, data]) => {

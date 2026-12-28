@@ -25,6 +25,7 @@ export class Store {
     this.seated = saved.seated ?? false;
     this.played = saved.played ?? false;
     this.players = Array.isArray(saved.players) ? saved.players : null;
+    this.streak = saved.streak ?? null;  // of games lost by the same player
     this.numbers = saved.numbers ?? {};
     this.sensing = saved.sensing ?? {};
   }

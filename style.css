@@ -117,23 +117,27 @@ h1, h2, .small, .safety, .note, .words, dialog p, .sheet p { text-wrap: balance;
   position: relative;
   isolation: isolate;
   display: grid;
-  grid-template: 44px 40px / clamp(42px, 14vw, 56px) minmax(0, 1fr) var(--button) var(--button);
+  grid-template: 44px 40px auto / clamp(42px, 14vw, 56px) minmax(0, 1fr) var(--button) var(--button);
   padding: 0 4px 0 var(--gap);
   border-radius: 20px;
   color: var(--ink);
   background: var(--card);
   box-shadow: 0 3px 0 var(--table-dark);
 }
-.seats li > * { grid-row: 1 / -1; }
+.seats li > * { grid-row: 1 / 3; }
 .seats .name { grid-area: 1 / 2; z-index: 1; width: 100%; margin: 0; padding: 17px 0 0 var(--gap); border: 0; border-radius: 0; background: none; font-weight: 700; font-size: clamp(19px, 5.5vw, 22px); line-height: 1.2; text-overflow: ellipsis; }
 .seats .which { grid-area: 2 / 2; place-self: start; display: flex; align-items: center; gap: 5px; margin: 3px 0 0 var(--gap); font-size: clamp(15px, 4vw, 16px); line-height: 20px; color: var(--quiet); white-space: nowrap; }
 .which svg { flex: none; width: 12px; height: 8px; margin-top: 2px; }
 /* VoiceOver taps the exact middle of a control. The list reaches a little below the
    card, so that its middle is on the words under the name and not on the name. */
-.seats select { position: absolute; top: 0; left: 0; width: calc(100% - 2 * var(--button) - 4px); height: calc(100% + 8px); margin: 0; font-size: 16px; opacity: 0; }
+.seats select { position: absolute; top: 0; left: 0; width: calc(100% - 2 * var(--button) - 4px); height: 92px; margin: 0; font-size: 16px; opacity: 0; }
 .seats li:has(.name:focus-visible), .seats li:has(select:focus-visible) .which { outline: 3px solid var(--mustard); }
 .seats li:has(select:focus-visible) .which { outline-offset: 2px; border-radius: 4px; }
 .seats .name:focus-visible { outline: 0; }
+/* “Different cup, Dad?” It lies along the foot of the card, and goes once it is tapped. */
+.seats .offer { grid-area: 3 / 1 / auto / -1; z-index: 1; display: flex; align-items: center; gap: 12px; min-height: 48px; margin: 2px 9px 13px 0; padding: 6px 14px 6px 10px; border: 0; border-radius: 14px; background: #e9e3d3; font-weight: 700; line-height: 1.2; text-align: left; }
+.offer .cup { flex: none; width: 34px; }
+.offer span { min-width: 0; overflow-wrap: anywhere; }
 .nudge { display: grid; place-items: center; padding: 0; border: 0; border-radius: 14px; background: none; color: var(--quiet); }
 .nudge svg { width: 24px; height: 24px; }
 .nudge:focus-visible { outline-offset: -5px; }

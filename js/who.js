@@ -1,7 +1,7 @@
 // "Who's in?" Names in the order people are sitting, a cup for each, and the
 // settings. Nobody has to type anything, and it is all remembered on this phone.
 
-import { GROUP, ROUNDS } from './rules.js';
+import { GROUP, LOSSES, ROUNDS } from './rules.js';
 import { CUPS } from './slosh.js';
 import { fitBox } from './fit.js';
 
@@ -43,6 +43,24 @@ export function tidy(saved) {
   }
   const names = numbered(players.map((p) => p.name));
   return players.map((p, i) => ({ ...p, name: names[i] }));
+}
+
+// Whoever is in, whatever order they sit in.
+const groupOf = (players) => players.map(({ name }) => name.toLowerCase()).sort().join('\n');
+
+// How many games running the same player has lost with the same group, and with which cup.
+export function losing(before, { players, loser }) {
+  const group = groupOf(players);
+  const again = before?.group === group && before.loser === loser.name;
+  return { group, loser: loser.name, cup: loser.cup, games: again ? before.games + 1 : 1 };
+}
+
+// The next easier cup for whoever keeps losing, until they change it or the group does.
+export function easierCup(streak, players) {
+  if (!(streak?.games >= LOSSES) || streak.group !== groupOf(players)) return null;
+  const player = players.find(({ name, cup }) => name === streak.loser && cup === streak.cup);
+  const cup = CUPS[CUPS.indexOf(player?.cup) - 1];
+  return cup ? { name: player.name, cup } : null;
 }
 
 export class WhoIsIn {
@@ -97,9 +115,11 @@ export class WhoIsIn {
   // on the next name still lands while the last one is being saved.
   write() {
     this.find('first').textContent = `${this.players[0].name} goes first, holding the phone flat.`;
+    const easier = easierCup(this.store.streak, this.players);
     [...this.find('seats').children].forEach((seat, i) => {
       const { name, cup } = this.players[i];
       const [up, out] = seat.querySelectorAll('.nudge');
+      const offer = seat.querySelector('.offer');
       seat.querySelector('.name').value = name;
       seat.querySelector('use').setAttribute('href', `#cup-${cup}`);
       seat.querySelector('.which span').textContent = CUP_WORDS[cup].join(', ');
@@ -107,6 +127,11 @@ export class WhoIsIn {
       seat.querySelector('select').setAttribute('aria-label', `Cup for ${name}`);
       up.setAttribute('aria-label', `Move ${name} up`);
       out.setAttribute('aria-label', `Remove ${name}`);
+      offer.hidden = easier?.name !== name;
+      if (offer.hidden) return;
+      offer.querySelector('use').setAttribute('href', `#cup-${easier.cup}`);
+      offer.querySelector('span').textContent = `Different cup, ${name}?`;
+      offer.setAttribute('aria-label', `Different cup, ${name}? ${CUP_WORDS[easier.cup].join(', ')}`);
     });
     this.fit();
   }
@@ -132,8 +157,10 @@ export class WhoIsIn {
       this.write();
     });
 
+    const change = (to) => { this.players[i].cup = to; this.save(); this.write(); };
     cup.append(...CUPS.map((key) => new Option(CUP_WORDS[key].join(', '), key)));
-    cup.addEventListener('change', () => { this.players[i].cup = cup.value; this.save(); this.write(); });
+    cup.addEventListener('change', () => change(cup.value));
+    seat.querySelector('.offer').addEventListener('click', () => change(easierCup(this.store.streak, this.players).cup));
 
     up.disabled = i === 0;
     up.addEventListener('click', () => {

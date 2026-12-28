@@ -5,7 +5,7 @@ import { SENSING } from './sense.js';
 import { Stage } from './stage.js';
 import { Store, known } from './store.js';
 import { Tuner } from './tune.js';
-import { WhoIsIn } from './who.js';
+import { WhoIsIn, losing } from './who.js';
 import { Play } from './play.js';
 import { Receipt } from './receipt.js';
 import { Voice } from './voice.js';
@@ -87,6 +87,7 @@ async function startGame() {
 
 function gameOver(game) {
   store.played = true;
+  store.streak = losing(store.streak, game);
   store.save();
   show('receipt');
   receipt.show(game, store.drink);

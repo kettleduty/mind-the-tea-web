@@ -45,5 +45,8 @@ export const LEVELS = Object.freeze({
 // for steadiest hands.
 export const AWARDS = Object.freeze({ most: 3, shared: 2 });
 
+// Whoever loses this many games running with the same group is offered an easier cup.
+export const LOSSES = 2;
+
 export const GROUP = Object.freeze({ fewest: 2, most: 10, usual: 4 });
 export const ROUNDS = Object.freeze({ choices: [1, 3, 5], usual: 3 });
